@@ -1,4 +1,4 @@
-# Trash Releases Frogs
+# Release Deleted Frogs
 
 A Mudborne mod. When a frog is sitting in the trash slot and you delete another item,
 the frog is released into the world at your feet instead of being destroyed.

@@ -1,12 +1,12 @@
--- Trash Releases Frogs
+-- Release Deleted Frogs
 -- When a frog sitting in the trash slot gets replaced by another deleted item,
 -- the frog is released into the world (at the player's feet) instead of being
 -- destroyed. Taking a frog back out of the trash still works as normal.
 
 -- shared state lives on the game table so that re-activating the mod in the
 -- same session doesn't wrap the game's functions twice
-game.trash_releases_frogs = game.trash_releases_frogs or { suppress = 0 }
-local S = game.trash_releases_frogs
+game.release_deleted_frogs = game.release_deleted_frogs or { suppress = 0 }
+local S = game.release_deleted_frogs
 
 -- is this mod still switched on in the Modding menu?
 local function isActive()
@@ -45,7 +45,7 @@ local function releaseFrog(stats)
   frog.props.traits = tn.util.copy(stats)
   frog.props.floor_map = tn.util.ternary(frog.layer == 0, game.g.tilesets.floor0_col, game.g.tilesets.floor1_col)
   game.progress.checkAction('release', 'frog')
-  print('[Trash Releases Frogs] released a ' .. tostring(stats.species))
+  print('[Release Deleted Frogs] released a ' .. tostring(stats.species))
 end
 
 -- the game has two trash slots (normal + Steam Deck alt layout) that it copies
@@ -66,7 +66,7 @@ end
 -- wrap a trash slot's 'set' so a frog being replaced gets released
 local function wrapTrashSlot(slot)
   if slot == nil or slot.scripts == nil or slot.scripts.set == nil then return end
-  if slot.trash_releases_frogs then return end
+  if slot.release_deleted_frogs then return end
   local orig_set = slot.scripts.set
   slot.scripts.set = function(self, item, amount, stats, prevent_change)
     local old_item = self.props.item
@@ -78,7 +78,7 @@ local function wrapTrashSlot(slot)
       clearTwin(self, old_stats)
     end
   end
-  slot.trash_releases_frogs = true
+  slot.release_deleted_frogs = true
 end
 
 -- while these run, trash slot changes are just the game copying or loading,
@@ -98,11 +98,11 @@ end
 local function patch()
   local p = game.g and game.g.player
   if p == nil or p.utility == nil or p.utility_alt == nil then return end
-  if not p.trash_releases_frogs then
+  if not p.release_deleted_frogs then
     wrapSuppress(p, 'openInventory')
     wrapSuppress(p, 'closeInventory')
     wrapSuppress(p, 'load')
-    p.trash_releases_frogs = true
+    p.release_deleted_frogs = true
   end
   wrapTrashSlot(p.utility.slots[2])
   wrapTrashSlot(p.utility_alt.slots[2])
