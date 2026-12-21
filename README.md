@@ -16,5 +16,6 @@ Steam Workshop mods for [Mudborne](https://store.steampowered.com/app/2355150/Mu
 | [Predictable Lilypads](predictable-lilypads/) | Stepping Stone lilypads keep their A/X/Y/B buttons while they're in range. |
 | [Hatchery Pond](hatchery-pond/) | A nursery and a feeder in one water machine: frogspawn in, frogs out, with a slot for each of the 7 bug flavours. |
 | [Spore Tester](spore-tester/) | Try spore pairs and see the hybrids and magic mud they'd make, with nothing real taken or made. Bought from Ribbert. |
+| [Helilypads](helilypads/) | Teleport pads you build and name yourself, in the waking world, the dreaming or indoors. Find the blueprints and take them to Hopert to unlock them. |
 
 To install a mod by hand: put its folder in the game's Mods folder (Modding menu → Mods Folder), then switch it on in the Modding menu.
