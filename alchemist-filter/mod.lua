@@ -88,24 +88,6 @@ local function powderMatches(powder, trait, mode)
   return false
 end
 
--- effect lines for a tooltip, same wording as the game's own tooltips
-local function effectLines(oid, extras)
-  local def = game.g.dictionary[oid]
-  if def == nil or def.buff == nil then return end
-  local L = game.g.locale
-  for m = 1, #def.buff do
-    local trait = def.buff_col[m]
-    local label = L['label_' .. trait] or trait
-    local buff = def.buff[m]
-    local num = tn.util.ternary(def.buff_mod[m] == '*2', '2', '1')
-    buff = buff:gsub('{{NUM}}', num):gsub('{{TRAIT}}', label)
-    if buff:find('MAX') and L['label_modifier_max_sh'] then buff = L['label_modifier_max_sh']:gsub('{{TRAIT}}', label) end
-    if buff:find('MIN') and L['label_modifier_min_sh'] then buff = L['label_modifier_min_sh']:gsub('{{TRAIT}}', label) end
-    if buff:find('SUPRESS') and L['label_modifier_supress_sh'] then buff = L['label_modifier_supress_sh']:gsub('{{TRAIT}}', label) end
-    table.insert(extras, { text = buff, color = game.g.colors[trait] })
-  end
-end
-
 -------------------------------------------------------------------------------
 -- button sprite (made at runtime): 4 frames of 12x12
 --   1 normal, 2 hover, 3 selected, 4 selected + hover
@@ -389,7 +371,8 @@ local function patchPicker(picker, alchemist)
     self:close()
   end
 
-  -- tooltips for filtered results list the combined effects
+  -- tooltips for filtered results: name + count (the game adds the effect
+  -- lines itself for picker options, plain and hybrid)
   for o = 1, #picker.props.options do
     local option = picker.props.options[o]
     local orig_tip = option.scripts.tooltip
@@ -397,14 +380,7 @@ local function patchPicker(picker, alchemist)
       if not button.props.mf or button.props.value == '' then return orig_tip(button) end
       local L = game.g.locale
       local title = L[button.props.mushroom .. '_name'] or button.props.mushroom
-      local extras = {}
-      effectLines(button.props.mushroom, extras)
-      if button.props.hybrid ~= '' then
-        local second = L[button.props.hybrid .. '_name'] or button.props.hybrid
-        title = title .. ' + ' .. second
-        effectLines(button.props.hybrid, extras)
-      end
-      return { title = title, desc = 'x' .. tostring(button.props.count), extra = extras }
+      return { title = title, desc = 'x' .. tostring(button.props.count) }
     end
   end
 end
