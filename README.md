@@ -14,5 +14,6 @@ Steam Workshop mods for [Mudborne](https://store.steampowered.com/app/2355150/Mu
 | [Bug Trap Icy Gale Fix](bug-trap-icy-gale-fix/) | Fixes a base-game bug so Bug Traps can catch Icy Gales. |
 | [Bug Trap Piles](bug-trap-piles/) | Bug Traps near a Leaf, Log or Stone Pile catch 2 bugs per catch, and the trap menu shows the boost. |
 | [Predictable Lilypads](predictable-lilypads/) | Stepping Stone lilypads keep their A/X/Y/B buttons while they're in range. |
+| [Hatchery Pond](hatchery-pond/) | A nursery and a feeder in one water machine: frogspawn in, frogs out, with a slot for each of the 7 bug flavours. |
 
 To install a mod by hand: put its folder in the game's Mods folder (Modding menu → Mods Folder), then switch it on in the Modding menu.
