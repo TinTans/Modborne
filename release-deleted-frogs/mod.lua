@@ -32,6 +32,32 @@ local function deepEqual(a, b)
   return true
 end
 
+-- scatter: a released frog hops away once or twice in a random direction,
+-- so a pile of deleted frogs doesn't all sit on your feet. pjump makes the
+-- game take the landing spot as the frog's new home (it wanders around it).
+local function randomHop(frog)
+  if frog == nil or frog.destroyed or frog.props.jumping then return false end
+  local function off() return love.math.random(8, 24) * (love.math.random(2) == 1 and -1 or 1) end
+  frog.props.pjump = true
+  frog:call('hop', frog.x + off(), frog.y + off())
+  return true
+end
+
+local function stepScatter()
+  local list = S.scatter
+  if list == nil then return end
+  for i = #list, 1, -1 do
+    local e = list[i]
+    e.wait = e.wait - 1
+    if e.frog.destroyed or e.hops <= 0 then
+      table.remove(list, i)
+    elseif e.wait <= 0 and not e.frog.props.jumping then
+      if randomHop(e.frog) then e.hops = e.hops - 1 end
+      e.wait = 6
+    end
+  end
+end
+
 -- spawn a frog the same way the game does when you release one from your hand
 -- (see ev_mouse 'use frog item'), but at the player's position
 local function releaseFrog(stats)
@@ -44,6 +70,8 @@ local function releaseFrog(stats)
   frog.props.ground = game.collision.getTile(x + 8, y + 8, -1)
   frog.props.traits = tn.util.copy(stats)
   frog.props.floor_map = tn.util.ternary(frog.layer == 0, game.g.tilesets.floor0_col, game.g.tilesets.floor1_col)
+  S.scatter = S.scatter or {}
+  table.insert(S.scatter, { frog = frog, hops = love.math.random(1, 2), wait = 2 })
   game.progress.checkAction('release', 'frog')
   print('[Release Deleted Frogs] released a ' .. tostring(stats.species))
 end
@@ -113,6 +141,7 @@ return {
   load = function(mod_id)
     S.mod_id = mod_id
     S.suppress = 0
+    S.scatter = nil
     patch()
     return true
   end,
@@ -120,6 +149,11 @@ return {
   -- keep checking in case the player object gets rebuilt
   tock = function()
     patch()
+  end,
+
+  step = function()
+    local ok, err = pcall(stepScatter)
+    if not ok then S.scatter = nil; print('[Release Deleted Frogs] ' .. tostring(err)) end
   end,
 
 }

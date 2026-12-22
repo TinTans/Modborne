@@ -2,9 +2,9 @@
 -- When hopping across Stepping Stone lilypads with a gamepad, the game
 -- re-assigns A / X / Y / B to the nearest pads after every hop, so the button
 -- on a pad you were about to use can change mid-path.
--- With this mod a pad keeps its button for as long as it stays in range.
--- Only pads that newly come into range get a button, using the buttons
--- freed up by pads that dropped out (or the one you just hopped onto).
+-- With this mod the same pads are offered as in the base game, but a pad
+-- keeps its button for as long as the game still offers it. Newly offered
+-- pads get the buttons freed up by pads that are no longer offered.
 -- The pad you just came from gets a button last, so pressing the same
 -- button twice doesn't send you back the way you came.
 
@@ -43,10 +43,14 @@ local function steady(prev, from)
   -- slot 1 (A) is kept empty by the game when the central pool is in reach
   local reserved = opts[1] == nil and next(opts) ~= nil
   local out, used = {}, {}
-  -- 1) pads that already had a button and are still in range keep it
+  -- the game's own picks (nearest 2 big + 2 small pads): we only change
+  -- which button each gets, never which pads are offered
+  local picked = {}
+  for b = 1, 4 do if opts[b] then picked[opts[b]] = true end end
+  -- 1) pads that already had a button and the game still offers keep it
   for b = 1, 4 do
     local o = prev[b]
-    if not (reserved and b == 1) and usable(o, current) then
+    if not (reserved and b == 1) and picked[o] and usable(o, current) then
       out[b] = o
       used[o] = true
     end

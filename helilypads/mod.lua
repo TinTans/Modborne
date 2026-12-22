@@ -6,7 +6,7 @@
 --  * He then sells the Helilypad (Marshfly x5, Orchard Bee x5, Frosted Weevil
 --    x5) and gives out Helilypad Remotes for free.
 --  * Place a Helilypad anywhere, indoors too. Open it to rename it.
---  * Open a Remote (right click / right stick click, like a bag): put in a
+--  * Open a Remote (equip and use it, or right click / right stick on it): put in a
 --    Mirror Shard (filled in for you from your bag or backpacks) and a frog, then pick a
 --    pad. The shard and frog are used up and you're taken there - into the
 --    dreaming or the waking world if that's where the pad is.
@@ -226,7 +226,9 @@ local function define()
       },
     },
     progress = UNLOCK,
-    recipe = { 1, { '', 0 }, { '', 0 }, { '', 0 } },
+    -- count 0, like the game's bags: a count of 1 makes the game treat the
+    -- Remote as a stack (the right stick picks it up instead of opening it)
+    recipe = { 0, { '', 0 }, { '', 0 }, { '', 0 } },
     pocket = true,
     singular = true,
   }
@@ -241,7 +243,7 @@ local function define()
   L[PAD .. '_tooltip'] = 'A teleport pad. Open it to rename it, then use a Helilypad Remote to travel here from anywhere.'
   L[PAD .. '_help1'] = 'Its name: select it and type to rename'
   L[REMOTE .. '_name'] = 'Helilypad Remote'
-  L[REMOTE .. '_tooltip'] = 'Teleports you to any of your Helilypads, for a Mirror Shard and a frog each trip. <sp_key_mouseright> to open.'
+  L[REMOTE .. '_tooltip'] = 'Teleports you to any of your Helilypads, for a Mirror Shard and a frog each trip. Equip and use or <sp_key_mouseright> to open.'
   L[REMOTE .. '_help1'] = 'A Mirror Shard (filled in for you from your bag or backpacks)'
   L[REMOTE .. '_help2'] = 'Any frog'
   L[REMOTE .. '_help3'] = 'Pick a Helilypad to go there'
@@ -897,6 +899,21 @@ local function patchBindex()
   game.ui.heli_bindex = true
 end
 
+-- Remotes handed out before the fix have a count of 1: set them to 0
+local function fixRemoteCounts(slots)
+  for _, s in ipairs(slots) do
+    if s.props and s.props.item == REMOTE and s.props.count ~= 0 then s.props.count = 0 end
+  end
+end
+
+local function fixAllRemotes()
+  fixRemoteCounts(playerSlots())
+  if game.g.hand then fixRemoteCounts({ game.g.hand }) end
+  for _, g in ipairs(game.g.gobjects or {}) do
+    if g.menu and g.menu.slots then fixRemoteCounts(g.menu.slots) end
+  end
+end
+
 -------------------------------------------------------------------------------
 -- hooks
 -------------------------------------------------------------------------------
@@ -942,10 +959,13 @@ return {
     if not ok then print('[Helilypads] ' .. tostring(err)) end
     ok, err = pcall(stepBlueprint)
     if not ok then print('[Helilypads] ' .. tostring(err)) end
+    pcall(fixRemoteCounts, playerSlots())
+    if game.g.hand then pcall(fixRemoteCounts, { game.g.hand }) end
     if S.ui and S.ui.menu.is_open then S.list = allPads() end
   end,
 
   tock = function()
+    pcall(fixAllRemotes)
     patchShop()
     patchNpc()
     patchBindex()

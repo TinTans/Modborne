@@ -6,6 +6,7 @@
 --    goal grid: one row per trait, 1 to 7 across.
 --    Pick a value per row (rows can be left empty). Pick it again to unset.
 --    B, Done or the right stick again closes it.
+--  * The item's tooltip has a line showing which button sets a goal.
 --  * Hovering the item shows its usual trait card, with the goals circled
 --    in green. Items with a goal get a small green dot in their slot.
 --  * Every frog that comes from it (frogspawn -> tadpoles -> frogs, and any
@@ -469,11 +470,32 @@ local function patchExisting()
   end
 end
 
+-------------------------------------------------------------------------------
+-- tooltip hint on frog / frogspawn / tadpoles slots: which button opens goals
+-------------------------------------------------------------------------------
+
+local function patchTooltipHint()
+  local tt = game.g.tooltip
+  if tt == nil or tt.set == nil or tt.wwai_hint then return end
+  local orig = tt.set
+  tt.set = function(self, lines, ...)
+    local ui = game.g.highlighted_ui
+    if isActive() and type(lines) == 'table' and ui and ui.type == 'slot' and ui.props
+    and GOAL_ITEMS[ui.props.item] and ui.props.type ~= 'trash' and ui.props.type ~= 'pet' then
+      local key = game.g.gamepad and '<sp_gp_rstick>' or '<sp_key_mouseright>'
+      table.insert(lines, { text = key .. ' Set a breeding goal', color = game.g.colors.font_lbgrey })
+    end
+    return orig(self, lines, ...)
+  end
+  tt.wwai_hint = true
+end
+
 local function patchAll()
   pcall(patchGenetics)
   pcall(patchFeederClass)
   pcall(patchDrawItem)
   pcall(patchBindex)
+  pcall(patchTooltipHint)
 end
 
 return {

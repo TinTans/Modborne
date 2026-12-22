@@ -21,8 +21,9 @@ Hopert then sells:
   the dreaming only exists in the dreaming (and the same for the waking world).
 - **Rename it**: open it and select its name, then type. On Steam Deck press A on the
   name and the on-screen keyboard opens.
-- **Teleport**: open a Helilypad Remote from your inventory (right click, or right stick
-  click on gamepad / Steam Deck, the same as a bag).
+- **Teleport**: open a Helilypad Remote: put it in your active slot and use it (A on
+  Steam Deck), or select it in your inventory and press the right stick (right click
+  with a mouse).
   - Left: a **Mirror Shard** slot (filled in for you from your bag, or from a backpack you carry) and a **frog** slot.
     Put in whichever frog you like.
   - Right: your Helilypads (sun = waking world, moon = dreaming). Hover one to see
