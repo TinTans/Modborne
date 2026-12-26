@@ -14,7 +14,7 @@ of thing, all made at the carpenter:
 - The 18 slots show one page at a time; use the arrows to change page.
 - Stacks bigger than 999 show their full amount in yellow; you take up to 999 at a time.
 - Filter bar (like the Alchemist Filter): pick a trait (A N O U R E S) and/or an effect
-  (**+** increases, **-** decreases, **x** multiplies or other). Spores count as the
+  (**+** increases, **-** decreases, **x** multiplies or other; the Mud Crate has just **+** and **-**). Spores count as the
   mushroom they grow; hybrids and muds are judged by their combined effect (e.g. +1
   and -1 cancel out).
 - Hammer a crate to pick it up: everything inside drops out.

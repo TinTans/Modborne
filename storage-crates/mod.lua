@@ -4,7 +4,7 @@
 --  * Mud Crate      - magic mud         (Bucket of Mud + Multicrate)
 --  * Mushroom Crate - mushrooms/hybrids (Cultivator + Multicrate)
 -- All are made at the carpenter. Each has a filter bar (trait A N O U R E S and
--- effect + - x) like the Alchemist Filter; hybrids and muds are judged by their
+-- effect + - x, the Mud Crate just + -) like the Alchemist Filter; hybrids and muds are judged by their
 -- combined effect.
 --
 -- How it works: everything is kept in a list on the crate (saved with the
@@ -167,13 +167,15 @@ local function hasSpecial(oids, trait)
   return false
 end
 
-local function entryMatches(entry, f)
+-- muds: only real changes count. A suppressed trait (or a multiplier with
+-- nothing to multiply) leaves that trait unchanged, so it never matches
+local function entryMatches(entry, f, kind)
   if f.trait == nil and f.mode == nil then return true end
   local oids = mushroomsOf(entry)
-  if f.mode == 'x' and hasSpecial(oids, f.trait) then return true end
+  if kind ~= 'mud' and f.mode == 'x' and hasSpecial(oids, f.trait) then return true end
   local net = netEffects(oids)
   for t, m in pairs(net) do
-    if (f.trait == nil or t == ('trait_' .. f.trait)) and (f.mode == nil or m == f.mode) then
+    if (kind ~= 'mud' or m ~= 'x') and (f.trait == nil or t == ('trait_' .. f.trait)) and (f.mode == nil or m == f.mode) then
       return true
     end
   end
@@ -417,7 +419,7 @@ local Crate = {}
 function Crate.visible(self)
   local list = {}
   for i, e in ipairs(self.props.store) do
-    if entryMatches(e, self.props.filter) then
+    if entryMatches(e, self.props.filter, BY_OID[self.oid].kind) then
       e._i = i
       table.insert(list, e)
     end
@@ -709,7 +711,9 @@ local function makeClass(c)
       obj.menu.label = string.upper(c.name) -- menu header (the game uses the internal name)
       obj.skeys = { 'store' }
       for i, t in ipairs(TRAITS) do makeFilterButton(obj, 6 + (i - 1) * 13, 'trait', t) end
-      for i, m in ipairs(MODES) do makeFilterButton(obj, 6 + 7 * 13 + 4 + (i - 1) * 13, 'mode', m) end
+      -- a mud's final effects are only ups and downs, so the Mud Crate has no x
+      local modes = c.kind == 'mud' and { '+', '-' } or MODES
+      for i, m in ipairs(modes) do makeFilterButton(obj, 6 + 7 * 13 + 4 + (i - 1) * 13, 'mode', m) end
       makePageButton(obj, 6 + 20 + 3, 'sp_button_icon_previous', -1)
       makePageButton(obj, W - 13 - 6, 'sp_button_icon_next', 1)
       obj.menu.scripts.draw = mdraw
