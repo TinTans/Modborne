@@ -7,8 +7,13 @@
 --    print (a hybrid, or the plain mushroom for one spore or two of the same).
 --  * Right: the magic mud you'd get from those (up to 3) mushrooms, worked
 --    out the same way as the game.
--- Pick a slot, then a spore. Pick a filled slot again to empty it. Your picks
--- are kept (also when you save), and Clear empties all 6.
+-- The active slot (yellow frame) gets the next spore picked at the top.
+-- Pair slots: A picks up a spore, A on another slot swaps them (or moves it
+-- into an empty one), B puts it back; X empties a slot; the right stick
+-- makes it active. While carrying a spore only the 6 pair slots take it.
+-- Mouse: click picks up / swaps, right click empties, click on an empty slot
+-- (or middle click) makes it active. Your picks are kept (also when you
+-- save), and Clear empties all 6.
 -- Made at Ribbert's shop from 10 Spore Paper + 5 Logs.
 
 local OID = 'tt_sptester' -- (must not contain 'spore', 'mushroom' or 'powder')
@@ -424,6 +429,7 @@ local function makeListButton(obj, i)
   local ui = tn.class.ui:new(GRID_X + col * STEP, GRID_Y + row * STEP, 'sp_button_select', obj.menu, 'spt_spore')
   local function spore() return obj.props.list[((obj.props.page or 1) - 1) * PER_PAGE + i] end
   ui.scripts.click = function(self)
+    if S.carry then return end -- carrying a spore: only the pair slots take it
     local sp = spore()
     if sp == nil then return end
     local t = obj.props.target
@@ -450,33 +456,168 @@ local function makeListButton(obj, i)
 end
 
 -- one of the 6 pair slots
+local function setActive(obj, p)
+  obj.props.target = p
+  game.g.audio:call('play', 'click')
+end
+
+local function emptySlot(obj, p)
+  if S.carry and S.carry.obj == obj and S.carry.p == p then S.carry = nil end
+  if obj.props.picks[p] == '' then return end
+  obj.props.picks[p] = ''
+  game.g.audio:call('play', 'click')
+end
+
 local function makePairSlot(obj, p)
   local r = math.ceil(p / 2)
   local ui = tn.class.ui:new(PAIR_X[r], (p % 2 == 1) and A_Y or B_Y, 'sp_menu_slot', obj.menu, 'spt_pair')
+  ui.spt_obj, ui.spt_pair = obj, p
   ui.scripts.click = function(self)
-    if obj.props.target == p and obj.props.picks[p] ~= '' then
-      obj.props.picks[p] = ''
-    else
-      obj.props.target = p
+    if game.g.gamepad and S.retrigger then return end -- A held down: not a new press
+    local c = S.carry
+    if c and c.obj == obj then
+      -- put the carried spore here, swapping with what's here (or back where it was)
+      if c.p ~= p then
+        local picks = obj.props.picks
+        picks[c.p], picks[p] = picks[p], picks[c.p]
+      end
+      S.carry = nil
+      game.g.audio:call('play', 'click')
+    elseif obj.props.picks[p] ~= '' then
+      S.carry = { obj = obj, p = p }
+      game.g.audio:call('play', 'click')
+    elseif not game.g.gamepad then
+      setActive(obj, p) -- mouse: click an empty slot to make it active
     end
-    game.g.audio:call('play', 'click')
   end
   ui.scripts.draw = function(self)
     local sx, sy = self:drawself()
     local sp = obj.props.picks[p]
     if sp ~= '' and tn.internals.sprites['sp_' .. sp .. '_item'] then
+      local carried = S.carry and S.carry.obj == obj and S.carry.p == p
+      if carried then love.graphics.setColor(1, 1, 1, 0.35) end
       tn.draw.sprite('sp_' .. sp .. '_item', 1, sx + 2, sy + 2)
+      love.graphics.setColor(1, 1, 1, 1)
     end
     if obj.props.target == p then frame(sx, sy, 20, 20, { 250, 210, 70 }) end
     focus(self, sx, sy, 20, 20)
   end
   ui.scripts.tooltip = function()
     local sp = obj.props.picks[p]
-    if sp == '' then
-      return { title = 'Empty slot', desc = obj.props.target == p and 'Pick a spore at the top.' or 'Select it, then pick a spore at the top.', key = 'p' .. p }
+    local pad = game.g.gamepad
+    local active = obj.props.target == p
+    local c = S.carry and S.carry.obj == obj and S.carry or nil
+    local key = 'p' .. p .. sp .. (active and 'a' or '') .. (c and ('c' .. c.p) or '') .. (pad and 'g' or 'm')
+    if c then
+      local what = c.p == p and 'Put it back.' or (sp == '' and 'Move it here.' or 'Swap them.')
+      local back = pad and ' B: put it back.' or ' Right click: put it back.'
+      if c.p == p then back = '' end
+      return { title = sporeName(obj.props.picks[c.p]), desc = (pad and 'A: ' or 'Click: ') .. what .. back, key = key }
     end
-    return { title = sporeName(sp), desc = obj.props.target == p and 'Pick it again to empty it.' or 'Select it to change it.', mushrooms = { mushroomOf(sp) }, key = 'p' .. p .. sp }
+    if sp == '' then
+      local desc
+      if active then desc = 'Active: pick a spore at the top.'
+      else desc = pad and 'Right stick: make it the active slot.' or 'Click to make it the active slot.' end
+      return { title = 'Empty slot', desc = desc, key = key }
+    end
+    local desc
+    if pad then
+      desc = 'A: pick it up to swap. X: empty it.' .. (active and '' or ' Right stick: make it active.')
+    else
+      desc = 'Click: pick it up to swap. Right click: empty it.' .. (active and '' or ' Middle click: make it active.')
+    end
+    return { title = sporeName(sp), desc = desc, mushrooms = { mushroomOf(sp) }, key = key }
   end
+end
+
+-- the carried spore, drawn by the cursor
+local function drawCarry()
+  local c = S.carry
+  if c == nil then return end
+  local obj = c.obj
+  if obj.destroyed or not obj.menu.is_open or obj.props.picks[c.p] == '' then S.carry = nil; return end
+  local spr = 'sp_' .. obj.props.picks[c.p] .. '_item'
+  if not tn.internals.sprites[spr] then return end
+  local x, y
+  if game.g.gamepad then
+    local hl = game.g.highlighted_ui
+    if hl == nil or hl.getMenu == nil or hl:getMenu() ~= obj.menu then return end
+    x = math.floor(hl.x - game.g.camera.draw_x) + 8
+    y = math.floor(hl.y - game.g.camera.draw_y) - 8
+  else
+    x, y = math.floor(game.g.mouse.x) - 8, math.floor(game.g.mouse.y) - 8
+  end
+  tn.draw.sprite(spr, 1, x, y)
+end
+
+-- buttons on a pair slot: X / right click empties, right stick / middle
+-- click makes it active
+local function pairUnder()
+  local hl = game.g.highlighted_ui
+  if hl and hl.spt_pair and hl.spt_obj and not hl.spt_obj.destroyed and hl.spt_obj.menu.is_open then return hl end
+end
+
+local function onGamepad(gtype, button)
+  if button == 'a' then
+    if gtype == 'pressed' then
+      S.retrigger = S.a_down == true -- the game repeats a held A as new presses
+      S.a_down = true
+    elseif gtype == 'released' then
+      S.a_down, S.retrigger = false, false
+    end
+    return
+  end
+  if gtype ~= 'pressed' or not isActive() or game.g.game_state ~= 'GAME' then return end
+  if button == 'b' and S.carry then
+    -- put the spore back and keep the tester open: the game closes an open
+    -- picker on B and returns to its parent, so hand it one that does nothing
+    local menu = S.carry.obj.menu
+    S.carry = nil
+    game.g.audio:call('play', 'click')
+    game.g.highlighted_menu = { oid = 'picker', close = function() end,
+      props = { parent = menu, target = game.g.highlighted_ui } }
+    return
+  end
+  local ui = pairUnder()
+  if ui == nil then return end
+  if button == 'x' then emptySlot(ui.spt_obj, ui.spt_pair)
+  elseif button == 'rightstick' then setActive(ui.spt_obj, ui.spt_pair) end
+end
+
+local function onMouse(mtype, btn, phase)
+  if phase ~= 'before' or mtype ~= 'pressed' or not isActive() or game.g.game_state ~= 'GAME' then return end
+  if btn == 2 and S.carry then
+    S.carry = nil -- right click: put the spore back
+    game.g.audio:call('play', 'click')
+    return
+  end
+  local ui = pairUnder()
+  if ui == nil then return end
+  if btn == 2 then emptySlot(ui.spt_obj, ui.spt_pair)
+  elseif btn == 3 then setActive(ui.spt_obj, ui.spt_pair) end
+end
+
+-- each effect of each mushroom, worded like the game's hybrid tooltips
+local MOD_KEYS = { ['*2'] = 'label_modifier_tt', ['*-1'] = 'label_modifier_tmo', SUPRESS = 'label_modifier_ts',
+  MIN = 'label_modifier_mini', MAX = 'label_modifier_maxi' }
+local function hybridLines(oids)
+  local lines = {}
+  for _, oid in ipairs(oids) do
+    local def = game.g.dictionary[oid]
+    if def and def.buff_col and def.buff_mod then
+      for b = 1, #def.buff_col do
+        local col, mod = def.buff_col[b], def.buff_mod[b]
+        local trait = L('label_' .. col, col)
+        local line = trait .. ' ' .. mod
+        if MOD_KEYS[mod] then line = L(MOD_KEYS[mod], '{{TRAIT}} ' .. mod):gsub('{{TRAIT}}', trait) end
+        if game.g.language == 'cn' or game.g.language == 'jp' then
+          line = line:gsub('➕', '+'):gsub('➖', '-'):gsub('%*', 'x')
+        end
+        lines[#lines + 1] = { text = line, color = game.g.colors[col] }
+      end
+    end
+  end
+  return lines
 end
 
 -- what a row would print
@@ -502,8 +643,10 @@ local function makeResult(obj, r)
     if m == nil then return { title = 'Nothing yet', desc = 'Put one or two spores in this pair.', key = 'r' .. r } end
     local name = L(m .. '_name', m)
     if h ~= '' then
+      -- the game lists a hybrid's effects one by one (x2 stays x2); given two
+      -- mushrooms in a tooltip it would add them up like a mud instead
       return { title = (L('hmushroom_name', '{{MUSHROOM1}} Hybrid'):gsub('{{MUSHROOM1}}', name)),
-        desc = 'Preview only: ' .. name .. ' + ' .. L(h .. '_name', h), mushrooms = { m, h }, key = 'r' .. r .. m .. h }
+        desc = 'Preview only: ' .. name .. ' + ' .. L(h .. '_name', h), extra = hybridLines({ m, h }), key = 'r' .. r .. m .. h }
     end
     return { title = name, desc = 'Preview only (one spore, or two of the same, prints the plain mushroom).', mushrooms = { m }, key = 'r' .. r .. m }
   end
@@ -512,8 +655,10 @@ end
 local function makeClear(obj)
   local ui = tn.class.ui:new(CLEAR_X, 16, 'sp_tt_spt_clear', obj.menu, 'spt_clear')
   ui.scripts.click = function(self)
+    if S.carry then return end
     for p = 1, 6 do obj.props.picks[p] = '' end
     obj.props.target = 1
+    S.carry = nil
     game.g.audio:call('play', 'click')
   end
   ui.scripts.draw = function(self)
@@ -715,8 +860,9 @@ local function patchNav()
     end
     local cx, cy = centre(cur)
     local best, best_score = nil, nil
+    local carrying = S.carry and S.carry.obj == cmenu.inst -- only the 6 pair slots
     for _, u in ipairs(cmenu.ui) do
-      if u ~= cur and u.visible and u.bbox then
+      if u ~= cur and u.visible and u.bbox and (not carrying or u.spt_pair) then
         local ux, uy = centre(u)
         local along, across
         if direction == 'down' then along, across = u.y - cur.y, math.abs(ux - cx)
@@ -730,6 +876,7 @@ local function patchNav()
       end
     end
     if best then return best end
+    if carrying then return cur end -- stay put rather than leave the pairs
     return orig(menu, direction, additional) -- off the edge: to your bag etc.
   end
   S.nav_patched = true
@@ -800,6 +947,19 @@ return {
   end,
   step = function()
     if not tn.internals.sprites['sp_' .. OID] then pcall(buildSprites) end
+    local c = S.carry
+    if c and (c.obj.destroyed or not c.obj.menu.is_open) then S.carry = nil end
+  end,
+  draw = function(dtype)
+    if dtype == 'ui' and isActive() then pcall(drawCarry) end
+  end,
+  gamepad = function(gtype, button)
+    local ok, err = pcall(onGamepad, gtype, button)
+    if not ok then print('[Spore Tester] ' .. tostring(err)) end
+  end,
+  mouse = function(mtype, btn, phase)
+    local ok, err = pcall(onMouse, mtype, btn, phase)
+    if not ok then print('[Spore Tester] ' .. tostring(err)) end
   end,
   tock = function()
     patchShop()

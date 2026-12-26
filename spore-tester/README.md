@@ -5,8 +5,12 @@ you print them. **Nothing in it is real**: you can't take spores, mushrooms or m
 
 - **Top:** spores of every mushroom you've discovered, with the usual filter bar (trait A N O U R E S
   and/or effect **+** / **-** / **x**).
-- **Below:** 3 pairs of slots, one above the other. Pick a slot, then a spore. Pick a
-  filled slot again to empty it. You can leave slots empty or fill just one slot of a pair.
+- **Below:** 3 pairs of slots, one above the other. The spore you pick at the top goes
+  into the active slot (yellow frame). You can leave slots empty or fill just one slot of a pair.
+  - **Right stick** (or click an empty slot / middle click with a mouse): make a slot active.
+  - **A** (click): pick up a slot's spore, then **A** on another slot to swap them or move
+    it into an empty one. **B** (right click) puts it back.
+  - **X** (right click): empty a slot.
 - Under each pair is the mushroom it would print, like the Spore Printer does:
   two different spores make a hybrid; one spore, or two of the same, makes the plain
   mushroom (a hybrid of a mushroom with itself doesn't double its effects).
