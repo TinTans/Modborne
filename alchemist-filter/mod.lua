@@ -7,7 +7,9 @@
 --    picker works exactly like before.
 --
 -- Effect types: + is "+1" (and "set to max"), - is "-1" (and "set to min"),
--- x is everything else (multipliers and other special effects).
+-- x is everything else (multipliers and other special effects). A powder
+-- shows under x for a trait if any of its effects on that trait is one of
+-- these, even when the total also counts as + or - (e.g. +1 and x2).
 
 local TRAITS = { 'a', 'n', 'o', 'u', 'r', 'e', 's' }
 local MODES = { '+', '-', 'x' }
@@ -42,14 +44,16 @@ end
 -- worked out in the same order as the game: +/- first, then multipliers,
 -- then MAX/MIN, then suppress. Returns trait -> '+', '-' or 'x'.
 -- Effects that cancel out (+1 and -1) give no entry at all.
+-- Also returns the traits that have a special effect (x2, x-1, suppress).
 local function netEffects(oids)
-  local sum, mult, final, seen = {}, {}, {}, {}
+  local sum, mult, final, seen, special = {}, {}, {}, {}, {}
   for _, oid in ipairs(oids) do
     local def = game.g.dictionary[oid]
     if def ~= nil and def.buff_col ~= nil and def.buff_mod ~= nil then
       for b = 1, #def.buff_col do
         local t, m = def.buff_col[b], def.buff_mod[b]
         seen[t] = true
+        if modeOf(m) == 'x' then special[t] = true end
         sum[t] = sum[t] or 0
         if m == '➕1' then sum[t] = sum[t] + 1
         elseif m == '➖1' then sum[t] = sum[t] - 1
@@ -73,17 +77,22 @@ local function netEffects(oids)
     elseif mult[t] ~= nil then out[t] = 'x'
     end
   end
-  return out
+  return out, special
 end
 
 local function powderMatches(powder, trait, mode)
   local oids = { powder.mushroom }
   if powder.blend ~= nil and powder.blend ~= '' then table.insert(oids, powder.blend) end
-  local net = netEffects(oids)
+  local net, special = netEffects(oids)
   for t, m in pairs(net) do
     local t_ok = trait == nil or t == ('trait_' .. trait)
     local m_ok = mode == nil or m == mode
     if t_ok and m_ok then return true end
+  end
+  if mode == 'x' then
+    for t in pairs(special) do
+      if trait == nil or t == ('trait_' .. trait) then return true end
+    end
   end
   return false
 end
@@ -414,6 +423,17 @@ local function patchExisting()
   end
 end
 
+-- B on an open powder picker makes the game point the gamepad cursor at the
+-- Alchemist object instead of its window, so closing the Alchemist after that
+-- leaves the game thinking a menu is still open (you can't use objects until
+-- you open and close a menu). Point it at the window instead.
+local function fixHighlight()
+  local hm = game.g.highlighted_menu
+  if hm ~= nil and hm.class == 'MENUOBJ' and hm.menu ~= nil then
+    game.g.highlighted_menu = hm.menu
+  end
+end
+
 return {
 
   load = function(mod_id)
@@ -426,6 +446,10 @@ return {
 
   tock = function()
     patchExisting()
+  end,
+
+  step = function()
+    if isActive() then pcall(fixHighlight) end
   end,
 
 }

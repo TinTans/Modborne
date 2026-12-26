@@ -149,9 +149,29 @@ local function mushroomsOf(entry)
   return list
 end
 
+-- x also matches any trait with a multiplier or other special effect
+-- (x2, x-1, suppress), whatever the total comes to (e.g. +1 and x2)
+local function hasSpecial(oids, trait)
+  for _, oid in ipairs(oids) do
+    local def = game.g.dictionary[oid]
+    if def ~= nil and def.buff_col ~= nil and def.buff_mod ~= nil then
+      for b = 1, #def.buff_col do
+        local m = def.buff_mod[b]
+        if (m == '*2' or m == '*-1' or m == 'SUPRESS')
+        and (trait == nil or def.buff_col[b] == ('trait_' .. trait)) then
+          return true
+        end
+      end
+    end
+  end
+  return false
+end
+
 local function entryMatches(entry, f)
   if f.trait == nil and f.mode == nil then return true end
-  local net = netEffects(mushroomsOf(entry))
+  local oids = mushroomsOf(entry)
+  if f.mode == 'x' and hasSpecial(oids, f.trait) then return true end
+  local net = netEffects(oids)
   for t, m in pairs(net) do
     if (f.trait == nil or t == ('trait_' .. f.trait)) and (f.mode == nil or m == f.mode) then
       return true
