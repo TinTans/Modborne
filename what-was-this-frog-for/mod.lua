@@ -24,11 +24,11 @@ local GREEN = { 120, 225, 95, 1 }
 local CELL = 9           -- cell sprite size
 local STEP_X = 10
 local STEP_Y = 10
-local GX, GY = 16, 15    -- first cell
-local W = GX + 7 * STEP_X + 4
 local BTN_W, BTN_H = 33, 12
-local BTN_Y = GY + 7 * STEP_Y + 3
-local H = BTN_Y + BTN_H + 5
+local BTN_Y = 4          -- Clear / Done at the top: one press up from the first row
+local GX, GY = 16, BTN_Y + BTN_H + 15 -- first cell (column numbers sit above it)
+local W = GX + 7 * STEP_X + 4
+local H = GY + 7 * STEP_Y + 4
 
 game.what_was_this_frog_for = game.what_was_this_frog_for or {}
 local S = game.what_was_this_frog_for
@@ -210,7 +210,7 @@ local function buildEditor()
     -- column numbers and trait letters
     for v = 1, 7 do
       local n = tostring(v)
-      tn.draw.text(n, mx + GX + (v - 1) * STEP_X + math.floor((CELL - textW(n)) / 2), my + 1, { 200, 200, 190, 1 })
+      tn.draw.text(n, mx + GX + (v - 1) * STEP_X + math.floor((CELL - textW(n)) / 2), my + GY - 14, { 200, 200, 190, 1 })
     end
     for t = 1, 7 do
       local trait = TRAITS[t]
