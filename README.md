@@ -19,3 +19,5 @@ Steam Workshop mods for [Mudborne](https://store.steampowered.com/app/2355150/Mu
 | [Helilypads](helilypads/) | Teleport pads you build and name yourself, in the waking world, the dreaming or indoors. Find the blueprints and take them to Hopert to unlock them. |
 
 To install a mod by hand: put its folder in the game's Mods folder (Modding menu → Mods Folder), then switch it on in the Modding menu.
+
+License: MIT
