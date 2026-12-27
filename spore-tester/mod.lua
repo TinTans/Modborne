@@ -282,6 +282,50 @@ end
 -- dictionary + text
 -------------------------------------------------------------------------------
 
+-- the window without the dark item strip along its bottom: its
+-- top, light body and bottom edge only (rows 0-37 and 67-68 of the 9 x 69
+-- frames), 9 x 40, the same 9-slice. Drawn again when the game swaps its
+-- sprite sheet for the dream.
+local PLAIN = {}
+local function drawPlain(p)
+  local tex = p.src.frames[1].texture
+  local tw, th = tex:getDimensions()
+  love.graphics.push('all')
+  love.graphics.setCanvas(p.canvas)
+  love.graphics.clear(0, 0, 0, 0)
+  love.graphics.setShader()
+  love.graphics.setBlendMode('replace')
+  love.graphics.setColor(1, 1, 1, 1)
+  for f = 1, 2 do
+    local vx, vy = p.src.frames[f].tl.frames[1]:getViewport()
+    love.graphics.draw(tex, love.graphics.newQuad(vx, vy, 9, 38, tw, th), (f - 1) * 9, 0)
+    love.graphics.draw(tex, love.graphics.newQuad(vx, vy + 67, 9, 2, tw, th), (f - 1) * 9, 38)
+  end
+  love.graphics.pop()
+  p.world = game.g.world
+end
+
+local function plainFrame(src)
+  local id = 'sp_tt_spt_' .. src
+  local p = PLAIN[id]
+  if p then
+    if p.world ~= game.g.world then pcall(drawPlain, p) end
+    return id
+  end
+  local s = tn.internals.sprites[src]
+  if type(s) ~= 'table' or not s.slice or type(s.frames[2]) ~= 'table' or not s.frames[2].tl then return nil end
+  local ok = pcall(function()
+    p = { src = s, canvas = love.graphics.newCanvas(18, 40) }
+    p.canvas:setFilter('nearest', 'nearest')
+    drawPlain(p)
+    tn.internals.textures[id .. '_tex'] = { id = id .. '_tex', image = p.canvas }
+    tn.class.sprite:new(id, id .. '_tex', 0, 0, 9, 40, 2, { 14, 4, 25, 4, 1, 1 })
+  end)
+  if not ok then return nil end
+  PLAIN[id] = p
+  return id
+end
+
 local function define()
   game.g.dictionary[OID] = {
     oid = OID,
@@ -899,6 +943,12 @@ game.class[OID] = {
     obj:define({ picks = { '', '', '', '', '', '' }, filter = {}, list = {} })
     obj.skeys = { 'picks' }
     obj.menu.label = 'SPORE TESTER'
+    -- a plain window, without the game's item strip at the bottom
+    local plain = plainFrame('sp_menu4')
+    if plain and obj.menu.slice then
+      obj.menu.sprite_id = plain
+      obj.menu:resize(obj.menu.w, obj.menu.h)
+    end
     makeList(obj)
     for i, t in ipairs(TRAITS) do makeFilterButton(obj, 6 + (i - 1) * 13, 'trait', t) end
     for i, m in ipairs(MODES) do makeFilterButton(obj, 6 + 7 * 13 + 2 + (i - 1) * 13, 'mode', m) end
@@ -1038,6 +1088,7 @@ return {
   end,
   step = function()
     if not tn.internals.sprites['sp_' .. OID] then pcall(buildSprites) end
+    if next(PLAIN) then plainFrame('sp_menu4') end -- (awake / dream colours)
     local ok, err = pcall(function()
       -- the stand-in picker B is given is only for that one press: if the
       -- game didn't use it (e.g. standing on a lilypad) don't leave it
