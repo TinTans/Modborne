@@ -1,20 +1,20 @@
 -- Spore Tester
 -- A machine for trying out spore pairs before you print them. Nothing in it
--- is real: the spores at the top are just a list of every mushroom you have
--- discovered, and the rest is only a preview.
---  * Top: every spore, with the A N O U R E S / + - x filter.
---  * Below: 3 pairs (slot A over slot B), each with the mushroom it would
---    print (a hybrid, or the plain mushroom for one spore or two of the same).
---  * Right: the magic mud you'd get from those (up to 3) mushrooms, worked
---    out the same way as the game.
--- The active slot (yellow frame) gets the next spore picked at the top, or
--- the next empty slot if it's filled: picking never overwrites a spore.
--- Pair slots: A picks up a spore, A on another slot swaps them (or moves it
--- into an empty one), B puts it back; X empties a slot; the right stick
--- makes it active. While carrying a spore only the 6 pair slots take it.
--- Mouse: click picks up / swaps, right click empties, click on an empty slot
--- (or middle click) makes it active. Your picks are kept (also when you
--- save), and Clear empties all 6.
+-- is real: the spore list is just every mushroom you have discovered, and
+-- the rest is only a preview.
+--  * Left (where your inventory usually is; it's put away while the tester
+--    is open): every spore you've found, filtered by the A N O U R E S /
+--    + - x buttons down its right side.
+--  * Tester: 3 pairs (slot A over slot B), each with the mushroom it would
+--    print (a hybrid, or the plain mushroom for one spore or two of the same),
+--    and the magic mud you'd get from those (up to 3) mushrooms, worked out
+--    the same way as the game.
+-- Controls like your inventory: A / click picks up a spore (from the list or
+-- a pair slot) and puts it in a slot, swapping with what's there; A on the
+-- list drops it. X / shift click on the list puts the spore in the next empty
+-- slot (yellow frame); X / shift click on a slot empties it. B / right click
+-- puts the carried spore back. Your picks are kept (also when you save), and
+-- Clear empties all 6.
 -- Made at Ribbert's shop from 10 Spore Paper + 5 Logs.
 
 local OID = 'tt_sptester' -- (must not contain 'spore', 'mushroom' or 'powder')
@@ -22,19 +22,21 @@ local TRAITS = { 'a', 'n', 'o', 'u', 'r', 'e', 's' }
 local MODES = { '+', '-', 'x' }
 local BTN = 12
 local STEP = 23
-local GRID_X, GRID_Y = 6, 32          -- spore list: 6 x 4 (pages only if ever more than 24)
-local COLS, ROWS = 6, 4
-local PER_PAGE = COLS * ROWS
-local PAGE_X = 151                    -- page arrows, right of the list
+-- (the same layout as the Spore-O-Matic's Spores page)
 local CLEAR_W = 30
-local W = 176
-local CLEAR_X = W - 6 - CLEAR_W
-local PAIR_X = { 6, 29, 52 }          -- pairs: 3 columns of slot A over slot B
-local A_Y = GRID_Y + ROWS * STEP + 2   -- ... with the mushroom it prints below
-local B_Y, RES_Y = A_Y + 23, A_Y + 57
-local MUD_X, MUD_Y = 91, A_Y           -- the mud, right of the pairs
-local MUD_W, MUD_H = W - 6 - MUD_X, 77
-local H = RES_Y + 20 + 6
+local W = 199                          -- (wider goes under the Steam Deck button hints)
+local CLEAR_X = 6                      -- (Clear: right above the pairs)
+local PAIR_X = { 6, 29 }               -- pairs: a row each, slot A then slot B,
+local ROW_Y = { 32, 55, 78 }
+local ARROW_X, RES_X = 52, 67          -- ... then an arrow to the mushroom it prints
+local MUD_X, MUD_Y = 93, 32            -- the mud, right of the pairs
+local MUD_W, MUD_H = W - 6 - MUD_X, 72
+local H = 110
+local LIST_COLS, LIST_ROWS = 5, 6     -- the spore list window
+local FILTER_X = 6 + LIST_COLS * STEP - 2 -- ... with the filter down its right
+-- (136 wide: on the Steam Deck the game puts the machine at x 139)
+local LIST_W = FILTER_X + BTN + 5
+local LIST_H = 6 + LIST_ROWS * STEP + 3
 
 game.spore_tester = game.spore_tester or {}
 local S = game.spore_tester
@@ -295,9 +297,8 @@ local function define()
       w = W, h = H, type = 'sp_menu4',
       slots = {},
       help = {
-        { GRID_X, 16, PAGE_X + BTN - GRID_X, GRID_Y + ROWS * STEP - 19, 2, 'green' },
-        { PAIR_X[1], A_Y, 66, 43, 3, 'blue' },
-        { PAIR_X[1], RES_Y, 66, 20, 4, 'orange' },
+        { PAIR_X[1], ROW_Y[1], 43, 66, 3, 'blue' },
+        { RES_X, ROW_Y[1], 20, 66, 4, 'orange' },
         { MUD_X, MUD_Y, MUD_W, MUD_H, 5, 'red' },
       }
     },
@@ -307,8 +308,7 @@ local function define()
   local Lc = game.g.locale
   Lc[OID .. '_name'] = 'Spore Tester'
   Lc[OID .. '_tooltip'] = 'Try out spore pairs and see the hybrids and magic mud they would make. Nothing in it is real.'
-  Lc[OID .. '_help2'] = 'Every spore you have found, with a filter (pick one to put it in the selected slot)'
-  Lc[OID .. '_help3'] = 'Spore pairs: pick a slot, then a spore'
+    Lc[OID .. '_help3'] = 'Spore pairs (one row each): put spores in them from the list'
   Lc[OID .. '_help4'] = 'What each pair would print'
   Lc[OID .. '_help5'] = 'The magic mud those mushrooms would make'
 end
@@ -343,9 +343,8 @@ local function focus(ui, sx, sy, w, h)
 end
 
 local Tester = {}
-local makePageButton
 
-local function pages(obj) return math.max(1, math.ceil(#obj.props.list / PER_PAGE)) end
+local function click() game.g.audio:call('play', 'click') end
 
 -- fill the spore list for the current filter
 function Tester.refresh(obj)
@@ -355,12 +354,10 @@ function Tester.refresh(obj)
     if matches(mushroomOf(sp), f) then list[#list + 1] = sp end
   end
   obj.props.list = list
-  if (obj.props.page or 1) > pages(obj) then obj.props.page = 1 end
-  for _, ui in ipairs(obj.page_uis or {}) do ui.visible = pages(obj) > 1 end
 end
 
-local function makeFilterButton(obj, x, kind, value)
-  local ui = tn.class.ui:new(x, 16, 'sp_tt_spt_btn', obj.menu, 'spt_filter')
+local function makeFilterButton(obj, y, kind, value)
+  local ui = tn.class.ui:new(FILTER_X, y, 'sp_tt_spt_btn', obj.spt_list, 'spt_filter')
   ui.scripts.click = function(self)
     local f = obj.props.filter
     if kind == 'trait' then
@@ -368,8 +365,7 @@ local function makeFilterButton(obj, x, kind, value)
     else
       if f.mode == value then f.mode = nil else f.mode = value end
     end
-    game.g.audio:call('play', 'click')
-    obj.props.page = 1
+    click()
     Tester.refresh(obj)
   end
   ui.scripts.draw = function(self)
@@ -398,57 +394,58 @@ local function makeFilterButton(obj, x, kind, value)
   end
 end
 
--- previous / next page of spores
-makePageButton = function(obj, y, dir)
-  local ui = tn.class.ui:new(PAGE_X, y, 'sp_tt_spt_btn', obj.menu, 'spt_page')
-  obj.page_uis = obj.page_uis or {}
-  table.insert(obj.page_uis, ui)
-  ui.visible = false
-  ui.scripts.click = function(self)
-    local n = pages(obj)
-    if n < 2 then return end
-    obj.props.page = (((obj.props.page or 1) - 1 + dir) % n) + 1
-    game.g.audio:call('play', 'click')
-  end
-  ui.scripts.draw = function(self)
-    self.sprite_frame = 1
-    local sx, sy = self:drawself()
-    local label = dir < 0 and '«' or '»'
-    local col = pages(obj) > 1 and { 255, 255, 255, 1 } or { 110, 95, 85, 1 }
-    tn.draw.text(label, sx + math.floor((BTN - textW(label)) / 2), sy + 2 - 3, col)
-    focus(self, sx, sy, BTN, BTN)
-  end
-  ui.scripts.tooltip = function()
-    local t = 'Page ' .. (obj.props.page or 1) .. ' / ' .. pages(obj)
-    return { title = dir < 0 and 'Previous page' or 'Next page', desc = t, key = t }
-  end
-end
-
--- picking a spore never overwrites one: it goes into the active slot if
--- that's empty, else the next empty slot after it (nil: all 6 are full)
-local function nextEmpty(obj, from)
-  for k = 0, 5 do
-    local p = ((from - 1 + k) % 6) + 1
+-- the next empty pair slot (yellow frame), or nil if all 6 are full
+local function nextEmpty(obj)
+  for p = 1, 6 do
     if obj.props.picks[p] == '' then return p end
   end
 end
 
--- one of the spores at the top
-local function makeListButton(obj, i)
-  local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
-  local ui = tn.class.ui:new(GRID_X + col * STEP, GRID_Y + row * STEP, 'sp_button_select', obj.menu, 'spt_spore')
-  local function spore() return obj.props.list[((obj.props.page or 1) - 1) * PER_PAGE + i] end
+-- the spore you're carrying: { obj, sp, from = the pair slot it came from }
+local function carrying(obj) return S.carry and S.carry.obj == obj and S.carry or nil end
+
+-- put the carried spore back where it came from (or just drop it)
+local function putBack()
+  local c = S.carry
+  S.carry = nil
+  if c == nil then return end
+  if c.from and not c.obj.destroyed and c.obj.props.picks[c.from] == '' then c.obj.props.picks[c.from] = c.sp end
+end
+
+local function isShift()
+  if game.g.input:held('SHIFT') then return true end
+  return false
+end
+
+-- one spore in the list
+local function makeListSlot(obj, i)
+  local lm = obj.spt_list
+  local ui = tn.class.ui:new(6 + ((i - 1) % LIST_COLS) * STEP, 6 + math.floor((i - 1) / LIST_COLS) * STEP, 'sp_menu_slot', lm, 'spt_spore')
+  ui.spt_obj, ui.spt_list = obj, i
+  local function spore() return obj.props.list[i] end
+  -- X / shift click: into the next empty slot
+  ui.spt_x = function()
+    local sp = spore()
+    local t = nextEmpty(obj)
+    if sp == nil or t == nil or carrying(obj) then return end
+    obj.props.picks[t] = sp
+    click()
+  end
   ui.scripts.click = function(self)
-    if S.carry then return end -- carrying a spore: only the pair slots take it
+    if game.g.gamepad and S.retrigger then return end -- A held down: not a new press
+    if not game.g.gamepad and isShift() then return self.spt_x() end
+    if carrying(obj) then
+      S.carry = nil -- drop it back into the list
+      click()
+      return
+    end
     local sp = spore()
     if sp == nil then return end
-    local t = nextEmpty(obj, obj.props.target)
-    if t == nil then return end -- all full: empty a slot first
-    obj.props.picks[t] = sp
-    obj.props.target = nextEmpty(obj, (t % 6) + 1) or t
-    game.g.audio:call('play', 'click')
+    S.carry = { obj = obj, sp = sp }
+    click()
   end
   ui.scripts.draw = function(self)
+    self.sprite_frame = (game.g.highlighted_ui == self) and 4 or 3
     local sx, sy = self:drawself()
     local sp = spore()
     if sp and tn.internals.sprites['sp_' .. sp .. '_item'] then
@@ -458,89 +455,71 @@ local function makeListButton(obj, i)
   end
   ui.scripts.tooltip = function()
     local sp = spore()
+    local pad = game.g.gamepad
+    local c = carrying(obj)
+    if c then return { title = sporeName(c.sp), desc = (pad and 'A' or 'Click') .. ': put it down.', key = 'ld' .. c.sp } end
     if sp == nil then
-      return { title = 'Spore Tester', desc = #found() == 0 and 'Spores you find will show up here.' or 'No more spores match the filter.' }
+      return { title = 'Spore Tester', desc = #found() == 0 and 'Spores you find will show up here.' or 'No more spores match the filter.', key = 'le' }
     end
     -- (key: the game only rebuilds a tooltip when its key changes)
-    local t = nextEmpty(obj, obj.props.target)
-    local desc = t and ('Puts it in slot ' .. t .. '.')
-      or ('All 6 slots are full: empty one first (' .. (game.g.gamepad and 'X' or 'right click') .. ').')
-    return { title = sporeName(sp), desc = desc, mushrooms = { mushroomOf(sp) }, key = sp .. tostring(t) .. (game.g.gamepad and 'g' or 'm') }
+    local t = nextEmpty(obj)
+    local desc = (pad and 'A' or 'Click') .. ': pick it up. ' .. (pad and 'X' or 'Shift click') .. ': '
+      .. (t and ('put it in slot ' .. t .. '.') or 'all 6 slots are full.')
+    return { title = sporeName(sp), desc = desc, mushrooms = { mushroomOf(sp) }, key = sp .. tostring(t) .. (pad and 'g' or 'm') }
   end
 end
 
 -- one of the 6 pair slots
-local function setActive(obj, p)
-  obj.props.target = p
-  game.g.audio:call('play', 'click')
-end
-
-local function emptySlot(obj, p)
-  if S.carry and S.carry.obj == obj and S.carry.p == p then S.carry = nil end
-  if obj.props.picks[p] == '' then return end
-  obj.props.picks[p] = ''
-  obj.props.target = p -- the next spore picked goes here
-  game.g.audio:call('play', 'click')
-end
-
 local function makePairSlot(obj, p)
   local r = math.ceil(p / 2)
-  local ui = tn.class.ui:new(PAIR_X[r], (p % 2 == 1) and A_Y or B_Y, 'sp_menu_slot', obj.menu, 'spt_pair')
+  local ui = tn.class.ui:new(PAIR_X[2 - p % 2], ROW_Y[r], 'sp_menu_slot', obj.menu, 'spt_pair')
   ui.spt_obj, ui.spt_pair = obj, p
+  -- X / shift click: empty it
+  ui.spt_x = function()
+    if carrying(obj) or obj.props.picks[p] == '' then return end
+    obj.props.picks[p] = ''
+    click()
+  end
   ui.scripts.click = function(self)
     if game.g.gamepad and S.retrigger then return end -- A held down: not a new press
-    local c = S.carry
-    if c and c.obj == obj then
-      -- put the carried spore here, swapping with what's here (or back where it was)
-      if c.p ~= p then
-        local picks = obj.props.picks
-        picks[c.p], picks[p] = picks[p], picks[c.p]
-      end
-      S.carry = nil
-      game.g.audio:call('play', 'click')
-    elseif obj.props.picks[p] ~= '' then
-      S.carry = { obj = obj, p = p }
-      game.g.audio:call('play', 'click')
-    elseif not game.g.gamepad then
-      setActive(obj, p) -- mouse: click an empty slot to make it active
+    if not game.g.gamepad and isShift() then return self.spt_x() end
+    local picks = obj.props.picks
+    local c = carrying(obj)
+    if c then
+      -- put it here; whatever was here is now in your hand
+      local old = picks[p]
+      picks[p] = c.sp
+      if old ~= '' then S.carry = { obj = obj, sp = old, from = p } else S.carry = nil end
+      click()
+    elseif picks[p] ~= '' then
+      S.carry = { obj = obj, sp = picks[p], from = p }
+      picks[p] = ''
+      click()
     end
   end
   ui.scripts.draw = function(self)
     local sx, sy = self:drawself()
     local sp = obj.props.picks[p]
     if sp ~= '' and tn.internals.sprites['sp_' .. sp .. '_item'] then
-      local carried = S.carry and S.carry.obj == obj and S.carry.p == p
-      if carried then love.graphics.setColor(1, 1, 1, 0.35) end
       tn.draw.sprite('sp_' .. sp .. '_item', 1, sx + 2, sy + 2)
-      love.graphics.setColor(1, 1, 1, 1)
     end
-    if obj.props.target == p then frame(sx, sy, 20, 20, { 250, 210, 70 }) end
+    if nextEmpty(obj) == p then frame(sx, sy, 20, 20, { 250, 210, 70 }) end
     focus(self, sx, sy, 20, 20)
   end
   ui.scripts.tooltip = function()
     local sp = obj.props.picks[p]
     local pad = game.g.gamepad
-    local active = obj.props.target == p
-    local c = S.carry and S.carry.obj == obj and S.carry or nil
-    local key = 'p' .. p .. sp .. (active and 'a' or '') .. (c and ('c' .. c.p) or '') .. (pad and 'g' or 'm')
+    local c = carrying(obj)
+    local key = 'p' .. p .. sp .. (c and ('c' .. c.sp) or '') .. (pad and 'g' or 'm')
     if c then
-      local what = c.p == p and 'Put it back.' or (sp == '' and 'Move it here.' or 'Swap them.')
-      local back = pad and ' B: put it back.' or ' Right click: put it back.'
-      if c.p == p then back = '' end
-      return { title = sporeName(obj.props.picks[c.p]), desc = (pad and 'A: ' or 'Click: ') .. what .. back, key = key }
+      return { title = sporeName(c.sp), desc = (pad and 'A: ' or 'Click: ') .. (sp == '' and 'put it here.' or 'swap them.')
+        .. (pad and ' B' or ' Right click') .. ': put it back.', key = key }
     end
     if sp == '' then
-      local desc
-      if active then desc = 'Active: pick a spore at the top.'
-      else desc = pad and 'Right stick: make it the active slot.' or 'Click to make it the active slot.' end
+      local desc = (nextEmpty(obj) == p) and 'The next spore goes here.' or 'Empty.'
       return { title = 'Empty slot', desc = desc, key = key }
     end
-    local desc
-    if pad then
-      desc = 'A: pick it up to swap. X: empty it.' .. (active and '' or ' Right stick: make it active.')
-    else
-      desc = 'Click: pick it up to swap. Right click: empty it.' .. (active and '' or ' Middle click: make it active.')
-    end
+    local desc = (pad and 'A: pick it up. X: empty it.' or 'Click: pick it up. Shift click: empty it.')
     return { title = sporeName(sp), desc = desc, mushrooms = { mushroomOf(sp) }, key = key }
   end
 end
@@ -550,13 +529,13 @@ local function drawCarry()
   local c = S.carry
   if c == nil then return end
   local obj = c.obj
-  if obj.destroyed or not obj.menu.is_open or obj.props.picks[c.p] == '' then S.carry = nil; return end
-  local spr = 'sp_' .. obj.props.picks[c.p] .. '_item'
+  if obj.destroyed or not obj.menu.is_open then putBack(); return end
+  local spr = 'sp_' .. c.sp .. '_item'
   if not tn.internals.sprites[spr] then return end
   local x, y
   if game.g.gamepad then
     local hl = game.g.highlighted_ui
-    if hl == nil or hl.getMenu == nil or hl:getMenu() ~= obj.menu then return end
+    if hl == nil or hl.spt_obj ~= obj then return end
     x = math.floor(hl.x - game.g.camera.draw_x) + 8
     y = math.floor(hl.y - game.g.camera.draw_y) - 8
   else
@@ -565,11 +544,109 @@ local function drawCarry()
   tn.draw.sprite(spr, 1, x, y)
 end
 
--- buttons on a pair slot: X / right click empties, right stick / middle
--- click makes it active
-local function pairUnder()
+-------------------------------------------------------------------------------
+-- while the tester is open the spore list sits where your inventory usually
+-- is, so the inventory (and hotbar) are put away. The game's own close is
+-- used, so on the Steam Deck your bag is copied back properly.
+-------------------------------------------------------------------------------
+
+local function hideInventory()
+  local p = game.g.player
+  if p == nil then return end
+  S.hidden = S.hidden or {}
+  if p.props.open then
+    p:call('closeInventory')
+    S.hidden.bag = true
+  end
+  if p.menu and p.menu.is_open then
+    p.menu:close()
+    S.hidden.bar = true
+  end
+end
+
+local function restoreInventory()
+  local h = S.hidden
+  S.hidden = nil
+  if h == nil or game.g.paused or game.g.game_state ~= 'GAME' then return end -- (unpausing reopens them)
+  local p = game.g.player
+  if h.bar and not p.menu.is_open then p.menu:open() end
+end
+
+local function placeList(obj)
+  local lm = obj.spt_list
+  if game.g.steamdeck then
+    if not lm.is_relative then lm:relative(2, math.floor((game.g.game_height - LIST_H) / 2)) end
+  else
+    lm.is_relative = false
+    local x = obj.menu.x - LIST_W - 15 -- (clear of the machine's side buttons)
+    if x < tn.internals.view.draw_x + 2 then x = obj.menu.x + obj.menu.w + 4 end -- (no room on the left)
+    if lm.x ~= x or lm.y ~= obj.menu.y then lm:move(x, obj.menu.y) end
+  end
+end
+
+local function openTester(obj)
+  if S.open == obj then return end
+  if S.open then Tester.close(S.open) end
+  S.open = obj
+  Tester.refresh(obj)
+  hideInventory()
+  placeList(obj)
+  obj.spt_list:open()
+end
+
+function Tester.close(obj)
+  putBack()
+  if obj.spt_list and obj.spt_list.is_open then obj.spt_list:close() end
+  if S.open == obj then
+    S.open = nil
+    restoreInventory()
+  end
+end
+
+-- the spore window's background: the inventory window's frame, but in its
+-- darker style all the way (it has a lighter top part for the hotbar rows)
+local PLAIN = { o = { 31, 38, 37 }, e = { 125, 96, 110 }, f = { 94, 75, 94 } }
+local function plainRect(c, x, y, w, h)
+  if w <= 0 or h <= 0 then return end
+  love.graphics.setColor(PLAIN[c][1] / 255, PLAIN[c][2] / 255, PLAIN[c][3] / 255, 1)
+  love.graphics.rectangle('fill', x, y, w, h)
+end
+local function drawPlainWindow(x, y, w, h)
+  plainRect('o', x + 2, y + 1, w - 4, h - 2)  -- outline
+  plainRect('o', x + 1, y + 2, w - 2, h - 4)
+  plainRect('f', x + 2, y + 2, w - 4, h - 4)  -- fill
+  plainRect('e', x + 3, y + 2, w - 6, 1)      -- light edge, with bevelled corners
+  plainRect('e', x + 3, y + h - 3, w - 6, 1)
+  plainRect('e', x + 2, y + 3, 1, h - 6)
+  plainRect('e', x + w - 3, y + 3, 1, h - 6)
+  plainRect('e', x + 3, y + 3, 1, 1)
+  plainRect('e', x + w - 4, y + 3, 1, 1)
+  plainRect('e', x + 3, y + h - 4, 1, 1)
+  plainRect('e', x + w - 4, y + h - 4, 1, 1)
+  love.graphics.setColor(1, 1, 1, 1)
+end
+local function plainMenuDraw(self)
+  local mx = math.floor(self.x - tn.internals.view.draw_x)
+  local my = math.floor(self.y - tn.internals.view.draw_y)
+  drawPlainWindow(mx, my, self.w, self.h)
+  self.scripts.draw(self, mx, my, true)
+  for i = 1, #self.ui do self.ui[i]:draw() end
+  self.scripts.draw(self, mx, my, false)
+end
+
+local function makeList(obj)
+  local lm = tn.class.menu:new(0, 0, LIST_W, LIST_H, 'sp_menu17', true, false, 'tt_spt_list')
+  lm.inst = obj
+  lm.slots = {}
+  lm.draw = plainMenuDraw
+  obj.spt_list = lm
+  for i = 1, LIST_COLS * LIST_ROWS do makeListSlot(obj, i) end
+end
+
+-- X / shift click on the list and the pairs; B / right click puts back
+local function underCursor()
   local hl = game.g.highlighted_ui
-  if hl and hl.spt_pair and hl.spt_obj and not hl.spt_obj.destroyed and hl.spt_obj.menu.is_open then return hl end
+  if hl and hl.spt_x and hl.spt_obj and not hl.spt_obj.destroyed and hl.spt_obj.menu.is_open then return hl end
 end
 
 local function onGamepad(gtype, button)
@@ -587,29 +664,26 @@ local function onGamepad(gtype, button)
     -- put the spore back and keep the tester open: the game closes an open
     -- picker on B and returns to its parent, so hand it one that does nothing
     local menu = S.carry.obj.menu
-    S.carry = nil
-    game.g.audio:call('play', 'click')
-    game.g.highlighted_menu = { oid = 'picker', close = function() end,
-      props = { parent = menu, target = game.g.highlighted_ui } }
+    putBack()
+    click()
+    local hl = game.g.highlighted_ui
+    game.g.highlighted_menu = { oid = 'picker', spt_fake = true, close = function() end,
+      props = { parent = hl and hl.getMenu and hl:getMenu() or menu, target = hl } }
     return
   end
-  local ui = pairUnder()
-  if ui == nil then return end
-  if button == 'x' then emptySlot(ui.spt_obj, ui.spt_pair)
-  elseif button == 'rightstick' then setActive(ui.spt_obj, ui.spt_pair) end
+  local ui = underCursor()
+  if ui and button == 'x' then ui.spt_x() end
 end
 
 local function onMouse(mtype, btn, phase)
   if phase ~= 'before' or mtype ~= 'pressed' or not isActive() or game.g.game_state ~= 'GAME' then return end
   if btn == 2 and S.carry then
-    S.carry = nil -- right click: put the spore back
-    game.g.audio:call('play', 'click')
+    putBack() -- right click: put the spore back
+    click()
     return
   end
-  local ui = pairUnder()
-  if ui == nil then return end
-  if btn == 2 then emptySlot(ui.spt_obj, ui.spt_pair)
-  elseif btn == 3 then setActive(ui.spt_obj, ui.spt_pair) end
+  local ui = underCursor()
+  if ui and btn == 2 then ui.spt_x() end
 end
 
 -- each effect of each mushroom, worded like the game's hybrid tooltips
@@ -637,7 +711,7 @@ end
 
 -- what a row would print
 local function makeResult(obj, r)
-  local ui = tn.class.ui:new(PAIR_X[r], RES_Y, 'sp_menu_slot', obj.menu, 'spt_result')
+  local ui = tn.class.ui:new(RES_X, ROW_Y[r], 'sp_menu_slot', obj.menu, 'spt_result')
   ui.sprite_frame = 5
   ui.scripts.draw = function(self)
     local sx, sy = self:drawself()
@@ -672,8 +746,6 @@ local function makeClear(obj)
   ui.scripts.click = function(self)
     if S.carry then return end
     for p = 1, 6 do obj.props.picks[p] = '' end
-    obj.props.target = 1
-    S.carry = nil
     game.g.audio:call('play', 'click')
   end
   ui.scripts.draw = function(self)
@@ -739,17 +811,11 @@ local function mdraw(menu, mx, my, bg)
   local picks = obj.props.picks
   if bg == true then
     for r = 1, 3 do
-      local x = PAIR_X[r]
+      -- arrow from the pair to what it prints
       local on = picks[r * 2 - 1] ~= '' or picks[r * 2] ~= ''
-      if tn.internals.sprites['sp_predictor_plus'] then tn.draw.sprite('sp_predictor_plus', 1, mx + x + 9, my + A_Y + 20) end
-      -- down arrow from the pair to what it prints (rotated: drawn from its top right)
-      tn.draw.sprite('sp_gui_progress_bg', on and 1 or 2, mx + x + 15, my + B_Y + 21, math.pi / 2, 13, 10)
-      tn.draw.sprite('sp_ui_arrow1w', 1, mx + x + 15, my + B_Y + 21, math.pi / 2)
+      tn.draw.sprite('sp_gui_progress_bg', on and 1 or 2, mx + ARROW_X, my + ROW_Y[r] + 5, 0, 13, 10)
+      tn.draw.sprite('sp_ui_arrow1w', 1, mx + ARROW_X, my + ROW_Y[r] + 5)
     end
-    -- arrow from the mushrooms to the mud
-    local on = #mudMushrooms(picks) > 0
-    tn.draw.sprite('sp_gui_progress_bg', on and 1 or 2, mx + PAIR_X[3] + 22, my + RES_Y + 5, 0, 13, 10)
-    tn.draw.sprite('sp_ui_arrow1w', 1, mx + PAIR_X[3] + 22, my + RES_Y + 5)
     tn.draw.slice('sp_tooltip', 1, mx + MUD_X, my + MUD_Y, MUD_W, MUD_H)
     return
   end
@@ -830,14 +896,12 @@ game.class[OID] = {
   new = function(self, x, y, def, layer)
     local obj = game.class.mobj:new(x, y, def, layer)
     obj:extend(self)
-    obj:define({ picks = { '', '', '', '', '', '' }, target = 1, filter = {}, list = {}, page = 1 })
+    obj:define({ picks = { '', '', '', '', '', '' }, filter = {}, list = {} })
     obj.skeys = { 'picks' }
     obj.menu.label = 'SPORE TESTER'
-    for i, t in ipairs(TRAITS) do makeFilterButton(obj, GRID_X + (i - 1) * 13, 'trait', t) end
-    for i, m in ipairs(MODES) do makeFilterButton(obj, GRID_X + 7 * 13 + 2 + (i - 1) * 13, 'mode', m) end
-    makePageButton(obj, GRID_Y + 4, -1)
-    makePageButton(obj, GRID_Y + STEP + 4, 1)
-    for i = 1, COLS * ROWS do makeListButton(obj, i) end
+    makeList(obj)
+    for i, t in ipairs(TRAITS) do makeFilterButton(obj, 6 + (i - 1) * 13, 'trait', t) end
+    for i, m in ipairs(MODES) do makeFilterButton(obj, 6 + 7 * 13 + 2 + (i - 1) * 13, 'mode', m) end
     for p = 1, 6 do makePairSlot(obj, p) end
     for r = 1, 3 do makeResult(obj, r) end
     makeClear(obj)
@@ -846,19 +910,26 @@ game.class[OID] = {
     disguiseSave(obj)
     return obj
   end,
-  -- the menu opened or closed: show newly found spores
+  -- the menu opened or closed: the spore list (with newly found spores)
+  -- comes and goes with it
   change = function(self)
     if type(self.props.picks) ~= 'table' then self.props.picks = { '', '', '', '', '', '' } end
     for p = 1, 6 do
       if type(self.props.picks[p]) ~= 'string' then self.props.picks[p] = '' end
     end
     Tester.refresh(self)
+    if self.menu.is_open then openTester(self) else Tester.close(self) end
+  end,
+  destroy = function(self)
+    Tester.close(self)
+    if self.spt_list then pcall(function() self.spt_list:destroy() end) end
+    game.class.obj.destroy(self)
   end,
 }
 
 -------------------------------------------------------------------------------
 -- gamepad: the game only lines up moves for buttons at the exact same x, so
--- in the tester pick the nearest button in that direction, nearest row first
+-- in the tester (and its spore list) pick the nearest button in that direction
 -------------------------------------------------------------------------------
 
 local function patchNav()
@@ -875,9 +946,15 @@ local function patchNav()
     end
     local cx, cy = centre(cur)
     local best, best_score = nil, nil
-    local carrying = S.carry and S.carry.obj == cmenu.inst -- only the 6 pair slots
-    for _, u in ipairs(cmenu.ui) do
-      if u ~= cur and u.visible and u.bbox and (not carrying or u.spt_pair) then
+    local obj = cmenu.inst
+    local uis = {}
+    for _, u in ipairs(obj.menu.ui) do uis[#uis + 1] = u end
+    if obj.spt_list and obj.spt_list.is_open then
+      for _, u in ipairs(obj.spt_list.ui) do uis[#uis + 1] = u end
+    end
+    for _, u in ipairs(uis) do
+      -- (from the list, skip the machine's side buttons: they're behind it)
+      if u ~= cur and u.visible and u.bbox and not (cmenu ~= obj.menu and (u.rx or 0) < 0) then
         local ux, uy = centre(u)
         local along, across
         if direction == 'down' then along, across = u.y - cur.y, math.abs(ux - cx)
@@ -891,8 +968,7 @@ local function patchNav()
       end
     end
     if best then return best end
-    if carrying then return cur end -- stay put rather than leave the pairs
-    return orig(menu, direction, additional) -- off the edge: to your bag etc.
+    return orig(menu, direction, additional)
   end
   S.nav_patched = true
 end
@@ -962,8 +1038,31 @@ return {
   end,
   step = function()
     if not tn.internals.sprites['sp_' .. OID] then pcall(buildSprites) end
-    local c = S.carry
-    if c and (c.obj.destroyed or not c.obj.menu.is_open) then S.carry = nil end
+    local ok, err = pcall(function()
+      -- the stand-in picker B is given is only for that one press: if the
+      -- game didn't use it (e.g. standing on a lilypad) don't leave it
+      -- highlighted, or nothing else could be used
+      local hm = game.g.highlighted_menu
+      if hm and hm.spt_fake then
+        game.g.highlighted_menu = hm.props.parent
+        game.g.highlighted_ui = hm.props.target
+      end
+      local c = S.carry
+      if c and (c.obj.destroyed or not c.obj.menu.is_open) then putBack() end
+      local o = S.open
+      if o then
+        if o.destroyed or not o.menu.is_open then
+          Tester.close(o)
+        else
+          hideInventory() -- (if the game opened it again)
+          if not o.spt_list.is_open then o.spt_list:open() end
+          placeList(o)
+        end
+      elseif S.hidden then
+        restoreInventory()
+      end
+    end)
+    if not ok then print('[Spore Tester] ' .. tostring(err)) end
   end,
   draw = function(dtype)
     if dtype == 'ui' and isActive() then pcall(drawCarry) end
