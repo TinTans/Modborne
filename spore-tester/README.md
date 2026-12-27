@@ -6,7 +6,9 @@ you print them. **Nothing in it is real**: you can't take spores, mushrooms or m
 - **Top:** spores of every mushroom you've discovered, with the usual filter bar (trait A N O U R E S
   and/or effect **+** / **-** / **x**).
 - **Below:** 3 pairs of slots, one above the other. The spore you pick at the top goes
-  into the active slot (yellow frame). You can leave slots empty or fill just one slot of a pair.
+  into the active slot (yellow frame), or the next empty slot if that one is filled: picking
+  never overwrites a spore. To change one, empty its slot first (that slot then gets the
+  next pick). You can leave slots empty or fill just one slot of a pair.
   - **Right stick** (or click an empty slot / middle click with a mouse): make a slot active.
   - **A** (click): pick up a slot's spore, then **A** on another slot to swap them or move
     it into an empty one. **B** (right click) puts it back.

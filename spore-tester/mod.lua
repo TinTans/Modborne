@@ -7,7 +7,8 @@
 --    print (a hybrid, or the plain mushroom for one spore or two of the same).
 --  * Right: the magic mud you'd get from those (up to 3) mushrooms, worked
 --    out the same way as the game.
--- The active slot (yellow frame) gets the next spore picked at the top.
+-- The active slot (yellow frame) gets the next spore picked at the top, or
+-- the next empty slot if it's filled: picking never overwrites a spore.
 -- Pair slots: A picks up a spore, A on another slot swaps them (or moves it
 -- into an empty one), B puts it back; X empties a slot; the right stick
 -- makes it active. While carrying a spore only the 6 pair slots take it.
@@ -423,6 +424,15 @@ makePageButton = function(obj, y, dir)
   end
 end
 
+-- picking a spore never overwrites one: it goes into the active slot if
+-- that's empty, else the next empty slot after it (nil: all 6 are full)
+local function nextEmpty(obj, from)
+  for k = 0, 5 do
+    local p = ((from - 1 + k) % 6) + 1
+    if obj.props.picks[p] == '' then return p end
+  end
+end
+
 -- one of the spores at the top
 local function makeListButton(obj, i)
   local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
@@ -432,9 +442,10 @@ local function makeListButton(obj, i)
     if S.carry then return end -- carrying a spore: only the pair slots take it
     local sp = spore()
     if sp == nil then return end
-    local t = obj.props.target
+    local t = nextEmpty(obj, obj.props.target)
+    if t == nil then return end -- all full: empty a slot first
     obj.props.picks[t] = sp
-    obj.props.target = (t % 6) + 1
+    obj.props.target = nextEmpty(obj, (t % 6) + 1) or t
     game.g.audio:call('play', 'click')
   end
   ui.scripts.draw = function(self)
@@ -451,7 +462,10 @@ local function makeListButton(obj, i)
       return { title = 'Spore Tester', desc = #found() == 0 and 'Spores you find will show up here.' or 'No more spores match the filter.' }
     end
     -- (key: the game only rebuilds a tooltip when its key changes)
-    return { title = sporeName(sp), desc = 'Puts it in slot ' .. obj.props.target .. '.', mushrooms = { mushroomOf(sp) }, key = sp }
+    local t = nextEmpty(obj, obj.props.target)
+    local desc = t and ('Puts it in slot ' .. t .. '.')
+      or ('All 6 slots are full: empty one first (' .. (game.g.gamepad and 'X' or 'right click') .. ').')
+    return { title = sporeName(sp), desc = desc, mushrooms = { mushroomOf(sp) }, key = sp .. tostring(t) .. (game.g.gamepad and 'g' or 'm') }
   end
 end
 
@@ -465,6 +479,7 @@ local function emptySlot(obj, p)
   if S.carry and S.carry.obj == obj and S.carry.p == p then S.carry = nil end
   if obj.props.picks[p] == '' then return end
   obj.props.picks[p] = ''
+  obj.props.target = p -- the next spore picked goes here
   game.g.audio:call('play', 'click')
 end
 
