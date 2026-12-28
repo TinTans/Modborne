@@ -17,6 +17,7 @@ Steam Workshop mods for [Mudborne](https://store.steampowered.com/app/2355150/Mu
 | [Hatchery Pond](hatchery-pond/) | A nursery and a feeder in one water machine: frogspawn in, frogs out, with a slot for each of the 7 bug flavours. |
 | [Spore Tester](spore-tester/) | Try spore pairs and see the hybrids and magic mud they'd make, with nothing real taken or made. Bought from Ribbert. |
 | [Helilypads](helilypads/) | Teleport pads you build and name yourself, in the waking world, the dreaming or indoors. Find the blueprints and take them to Hopert to unlock them. |
+| [Spore-O-Matic](spore-o-matic/) | A big 3x3 croakwork machine that prints, grows, mashes and mixes your spores into Magic Mud in one go. Made at Ribbert's from Spore Printers, Spore Cultivators, Mashers and an Alchemist. |
 
 To install a mod by hand: put its folder in the game's Mods folder (Modding menu → Mods Folder), then switch it on in the Modding menu.
 
