@@ -6,7 +6,10 @@ your spores into Magic Mud in one go.
 Video: https://youtu.be/AUnuoNWGJ4I
 
 - **Spores:** stores as many spores as you like. Fill up to 3 spore pairs and it shows the
-  mud they'd make. A filter shows only the spores that match. **Clear** empties the pairs.
+  mud they'd make. A filter shows only the spores that match. Spores that are all in the pairs still show in storage, greyed out. **Clear** empties the pairs.
+- **Quick Store** (Y, Q or the Quick Store Button) puts the spores in your bag into its
+  storage when it's nearby. If a Spore Crate is nearby too, a kind of spore goes to
+  whichever already holds it, otherwise to the nearest.
 - **Crate** opens the storage next to your inventory, to put spores in or take them out.
 - **Frogs:** 4 max Ribbit frogs, plus max and min Umbrage and Saturation frogs.
 - **Fuel:** each craft uses 1 Bucket, 1 Bucket Of Mud, 1 compost, 1 log and 1 Spore Paper.

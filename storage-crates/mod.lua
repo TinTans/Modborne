@@ -779,12 +779,172 @@ local function syncLoaded()
   end
 end
 
+-------------------------------------------------------------------------------
+-- quick store (Y, the quick store key or the button by the hotbar): also fills
+-- the Spore-O-Matic's storage and the Spore, Mud and Mushroom Crates. Shared
+-- with the other TinTans mods that have storage: each one adds its machines
+-- with qsProvider, and the first mod to see a press sorts the bag for all of
+-- them (the newest copy of this code does the sorting).
+-- Like the game: only the bag and backpacks (not the hotbar), only within 96
+-- of you, and a box that already holds that item gets it first (the nearest
+-- one if there are more). If none holds it yet, it goes to the nearest box
+-- that takes that kind of item.
+-------------------------------------------------------------------------------
+
+local QS = (function()
+  local QS_VERSION = 1
+
+  local function qsShared()
+    local q = game.tt_qstore
+    if q == nil then
+      q = { providers = {}, last = -1, version = 0 }
+      game.tt_qstore = q
+    end
+    return q
+  end
+
+  local function qsBagSlots()
+    local out = {}
+    local p = game.g.player
+    for s = 1, 30 do
+      local ps = p.menu.slots[s]
+      if ps then
+        if s >= 11 then table.insert(out, ps) end
+        if ps.props.item:find('backpack') and ps.props.stats and ps.props.stats.bindex then
+          for g = 1, #game.g.gobjects do
+            local go = game.g.gobjects[g]
+            if go.props and go.props.bindex == ps.props.stats.bindex and go.menu then
+              for bs = 1, #go.menu.slots do table.insert(out, go.menu.slots[bs]) end
+            end
+          end
+        end
+      end
+    end
+    return out
+  end
+
+  local function qsRun()
+    local q = qsShared()
+    local now = love.timer.getTime()
+    if now - q.last < 0.05 then return end -- (the same press, seen by another mod)
+    q.last = now
+    local p = game.g.player
+    if p == nil or p.menu == nil or p.props.onpad then return end
+    local boxes = {}
+    for _, prov in pairs(q.providers) do
+      if prov.active() then
+        for _, o in ipairs(prov.list()) do
+          if not o.destroyed then
+            local d = tn.util.distance(p.x, p.y, o.x, o.y)
+            if d <= 96 then table.insert(boxes, { obj = o, prov = prov, d = d }) end
+          end
+        end
+      end
+    end
+    if #boxes == 0 then return end
+    table.sort(boxes, function(a, b) return a.d < b.d end)
+    for _, slot in ipairs(qsBagSlots()) do
+      local item, count = slot.props.item, slot.props.count
+      local def = item ~= '' and game.g.dictionary[item]
+      if item ~= '' and (count > 0 or (def and def.singular)) then -- (one mud shows as 0)
+        local to
+        for _, b in ipairs(boxes) do
+          if b.prov.takes(b.obj, item) and b.prov.holds(b.obj, item) then to = b break end
+        end
+        if to == nil then
+          for _, b in ipairs(boxes) do
+            if b.prov.takes(b.obj, item) then to = b break end
+          end
+        end
+        if to then
+          local stats = tn.util.copy(slot.props.stats or {})
+          to.prov.store(to.obj, item, count, stats)
+          slot:call('clear')
+          -- the game's little "flies into the box" item
+          local faker = game.class.item:new(p.x, p.y, item, 1, stats)
+          faker.in_bounds = true
+          faker.props.faker = true
+          faker.props.target = to.obj
+          faker.props.pickup = true
+        end
+      end
+    end
+    for _, b in ipairs(boxes) do
+      if b.prov.after then pcall(b.prov.after, b.obj) end
+    end
+  end
+
+  local function qsProvider(name, prov)
+    local q = qsShared()
+    q.providers[name] = prov
+    if q.version < QS_VERSION then
+      q.version = QS_VERSION
+      q.run = qsRun
+    end
+  end
+
+  local function qsGo()
+    local q = game.tt_qstore
+    if q and q.run then
+      local ok, err = pcall(q.run)
+      if not ok then print('[quick store] ' .. tostring(err)) end
+    end
+  end
+
+  -- the three ways the game quick stores (run before the game's own, so a
+  -- Multicrate holding the same thing doesn't get it first)
+  local function qsGamepad(gtype, button)
+    if gtype == 'pressed' and button == 'y' and game.g.game_state == 'GAME'
+      and game.g.highlighted_menu == nil and game.g.player and not game.g.player.props.onpad then
+      qsGo()
+    end
+  end
+
+  local function qsKey()
+    if game.g.game_state == 'GAME' and game.g.highlighted_menu == nil and game.g.highlighted_ui == nil
+      and game.g.input and game.g.input:held('TARGET') then
+      qsGo()
+    end
+  end
+
+  local function qsPatchButton()
+    local p = game.g.player
+    local b = p and p.menu and p.menu.qstore_button
+    if b == nil or b.tt_qs then return end
+    local orig = b.scripts.click
+    b.scripts.click = function(...)
+      qsGo()
+      if orig then return orig(...) end
+    end
+    b.tt_qs = true
+  end
+
+  return { provider = qsProvider, gamepad = qsGamepad, key = qsKey, patchButton = qsPatchButton }
+end)()
+
+-- each crate takes its own kind: spores, Magic Mud or mushrooms
+local function addQuickStore()
+  QS.provider('storage-crates', {
+    active = isActive,
+    list = function()
+      local out = {}
+      tn.util.withObjs(function(o) if BY_OID[o.oid] and o.props and o.props.store then table.insert(out, o) end end)
+      return out
+    end,
+    takes = function(o, item) return accepts(BY_OID[o.oid], item) end,
+    holds = function(o, item) return findEntry(o, item) ~= nil end,
+    store = function(o, item, count, stats) Crate.absorb(o, item, count, stats) end,
+    after = function(o) Crate.refresh(o) end,
+  })
+end
+
 return {
 
   load = function(mod_id)
     S.mod_id = mod_id
     for _, c in ipairs(CRATES) do makeClass(c) end
     defineCrates()
+    pcall(addQuickStore)
     pcall(buildSprites)
     patchSort()
     pcall(restoreDisguised, BY_OID)
@@ -798,6 +958,15 @@ return {
   step = function(dt)
     if not tn.internals.sprites['sp_sc_btn'] then pcall(buildSprites) end
     if game.g.game_state == 'GAME' then syncLoaded() end
+    pcall(QS.patchButton)
+  end,
+
+  gamepad = function(gtype, button)
+    if isActive() then QS.gamepad(gtype, button) end
+  end,
+
+  key = function()
+    if isActive() then pcall(QS.key) end
   end,
 
   tock = function()

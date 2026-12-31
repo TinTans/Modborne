@@ -17,6 +17,9 @@ of thing, all made at the carpenter:
   (**+** increases, **-** decreases, **x** multiplies or other; the Mud Crate has just **+** and **-**). Spores count as the
   mushroom they grow; hybrids and muds are judged by their combined effect (e.g. +1
   and -1 cancel out).
+- **Quick Store** (Y, Q or the Quick Store Button) now fills these crates too: every spore,
+  mud or mushroom in your bag goes into a crate nearby. A crate that already holds that item
+  gets it first; otherwise the nearest one that takes it.
 - Hammer a crate to pick it up: everything inside drops out.
 
 **Before switching this mod off**, empty and hammer up your storage crates: with the

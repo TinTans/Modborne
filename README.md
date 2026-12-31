@@ -10,7 +10,7 @@ Steam Workshop mods for [Mudborne](https://store.steampowered.com/app/2355150/Mu
 | [What was this frog for?!](what-was-this-frog-for/) | Mark breeding goals (trait values) on frogspawn, tadpoles and frogs. They show as green circles on the trait card and are passed on to the frogs that come from them. |
 | [Ribbit Search](ribbit-search/) | Ribbit to call nearby wild frogs to you. Hold ribbit to choose which traits they must have. |
 | [Alchemist Filter](alchemist-filter/) | Adds a filter bar above the Alchemist's powder picker: filter plain and hybrid powders by trait and effect. |
-| [Storage Crates](storage-crates/) | Spore, Mud and Mushroom Crates that hold unlimited amounts, with trait and effect filters. |
+| [Storage Crates](storage-crates/) | Spore, Mud and Mushroom Crates that hold unlimited amounts, with trait and effect filters. Quick Store fills them too. |
 | [Bug Trap Icy Gale Fix](bug-trap-icy-gale-fix/) | Fixes a base-game bug so Bug Traps can catch Icy Gales. |
 | [Bug Trap Piles](bug-trap-piles/) | Bug Traps near a Leaf, Log or Stone Pile catch 2 bugs per catch, and the trap menu shows the boost. |
 | [Predictable Lilypads](predictable-lilypads/) | Stepping Stone lilypads keep their A/X/Y/B buttons while they're in range. |

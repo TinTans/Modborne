@@ -1151,6 +1151,15 @@ function Som.fill(obj, which)
   obj.som_aside = obj.som_aside or {}
   local aside = {}
   obj.som_aside[which] = aside
+  -- spores whose whole pile is in the pair slots still show (greyed out, in
+  -- an empty slot), so you can see you have them
+  local paired = {}
+  if which == 'left' then
+    for p = 1, 6 do
+      local it = pairSlot(obj, p).props.item
+      if isSpore(it) then paired[it] = true end
+    end
+  end
   local i = 1
   for n = 1, 99 do
     local sp = 'spore' .. n
@@ -1160,12 +1169,18 @@ function Som.fill(obj, which)
         aside[sp] = c
       else
         list[i]:call('set', sp, c, {})
+        list[i].som_ghost = nil
         i = i + 1
       end
+    elseif paired[sp] and list[i] and matches(mushroomOf(sp), f) then
+      if list[i].props.item ~= '' then list[i]:call('clear') end
+      list[i].som_ghost = sp
+      i = i + 1
     end
   end
   for j = i, #list do
     if list[j].props.item ~= '' then list[j]:call('clear') end
+    list[j].som_ghost = nil
   end
   obj.som_filling = false
 end
@@ -1744,6 +1759,16 @@ local function makeLeftWindow(obj)
       { frame = 3, type = 'input', index = 100 + i, allowed = { 'sporex' } })
     s.som_store, s.som_view = 'left', 'left'
     wrapStoreSlot(obj, s)
+    local orig = s.scripts.draw
+    s.scripts.draw = function(self, ...)
+      local r = orig and orig(self, ...)
+      -- all of this spore is in the pair slots: show it greyed out
+      if self.som_ghost and self.props.item == '' and self.visible ~= false then
+        local sx, sy = math.floor(self.x - game.g.camera.draw_x), math.floor(self.y - game.g.camera.draw_y)
+        drawFake({ item = self.som_ghost }, sx, sy, 0.35)
+      end
+      return r
+    end
     table.insert(obj.som_left, s)
   end
   local crate = makeTextButton(lm, 6, STORE_BTN_Y, 'left', 'tt_som_crate', function() Som.setView(obj, 'crate') end,
@@ -2051,7 +2076,18 @@ game.class[OID] = {
     end
     if slot and slot.som_store then
       readStore(self, slot.som_store)
+      -- a pile dropped on a greyed-out spore: sort the storage again, so that
+      -- spore shows again and the pile goes to its own place
+      if slot.som_ghost and slot.props.item ~= '' then self.som_refill = true end
+      -- a greyed-out spore is in storage again (dropped elsewhere): only show it once
+      for _, s in ipairs(storeList(self, slot.som_store)) do
+        if s.som_ghost and (self.props.stock[s.som_ghost] or 0) > 0 then self.som_refill = true end
+      end
       return
+    end
+    -- a pair slot changed: show the storage again next step (greyed spores)
+    if slot and self.som_leftmenu and self.som_leftmenu.is_open then
+      for p = 1, 6 do if pairSlot(self, p) == slot then self.som_refill = true end end
     end
     -- spores shift-clicked into the machine go into storage
     local inn = self.menu.slots[SLOT_IN]
@@ -2291,6 +2327,10 @@ local function onStep()
     if obj.destroyed or not obj.menu.is_open or obj.props.view ~= 'spores' then
       leavePicker(obj)
     else
+      if obj.som_refill then
+        obj.som_refill = nil
+        Som.fill(obj, 'left')
+      end
       hideInventory() -- (if the game opened it again)
       if not game.g.steamdeck then placeLeft(obj) end
     end
@@ -2367,7 +2407,165 @@ local function patchShop()
 end
 
 -------------------------------------------------------------------------------
+-- quick store (Y, the quick store key or the button by the hotbar): also fills
+-- the Spore-O-Matic's storage and the Spore, Mud and Mushroom Crates. Shared
+-- with the other TinTans mods that have storage: each one adds its machines
+-- with qsProvider, and the first mod to see a press sorts the bag for all of
+-- them (the newest copy of this code does the sorting).
+-- Like the game: only the bag and backpacks (not the hotbar), only within 96
+-- of you, and a box that already holds that item gets it first (the nearest
+-- one if there are more). If none holds it yet, it goes to the nearest box
+-- that takes that kind of item.
+-------------------------------------------------------------------------------
 
+local QS = (function()
+  local QS_VERSION = 1
+
+  local function qsShared()
+    local q = game.tt_qstore
+    if q == nil then
+      q = { providers = {}, last = -1, version = 0 }
+      game.tt_qstore = q
+    end
+    return q
+  end
+
+  local function qsBagSlots()
+    local out = {}
+    local p = game.g.player
+    for s = 1, 30 do
+      local ps = p.menu.slots[s]
+      if ps then
+        if s >= 11 then table.insert(out, ps) end
+        if ps.props.item:find('backpack') and ps.props.stats and ps.props.stats.bindex then
+          for g = 1, #game.g.gobjects do
+            local go = game.g.gobjects[g]
+            if go.props and go.props.bindex == ps.props.stats.bindex and go.menu then
+              for bs = 1, #go.menu.slots do table.insert(out, go.menu.slots[bs]) end
+            end
+          end
+        end
+      end
+    end
+    return out
+  end
+
+  local function qsRun()
+    local q = qsShared()
+    local now = love.timer.getTime()
+    if now - q.last < 0.05 then return end -- (the same press, seen by another mod)
+    q.last = now
+    local p = game.g.player
+    if p == nil or p.menu == nil or p.props.onpad then return end
+    local boxes = {}
+    for _, prov in pairs(q.providers) do
+      if prov.active() then
+        for _, o in ipairs(prov.list()) do
+          if not o.destroyed then
+            local d = tn.util.distance(p.x, p.y, o.x, o.y)
+            if d <= 96 then table.insert(boxes, { obj = o, prov = prov, d = d }) end
+          end
+        end
+      end
+    end
+    if #boxes == 0 then return end
+    table.sort(boxes, function(a, b) return a.d < b.d end)
+    for _, slot in ipairs(qsBagSlots()) do
+      local item, count = slot.props.item, slot.props.count
+      local def = item ~= '' and game.g.dictionary[item]
+      if item ~= '' and (count > 0 or (def and def.singular)) then -- (one mud shows as 0)
+        local to
+        for _, b in ipairs(boxes) do
+          if b.prov.takes(b.obj, item) and b.prov.holds(b.obj, item) then to = b break end
+        end
+        if to == nil then
+          for _, b in ipairs(boxes) do
+            if b.prov.takes(b.obj, item) then to = b break end
+          end
+        end
+        if to then
+          local stats = tn.util.copy(slot.props.stats or {})
+          to.prov.store(to.obj, item, count, stats)
+          slot:call('clear')
+          -- the game's little "flies into the box" item
+          local faker = game.class.item:new(p.x, p.y, item, 1, stats)
+          faker.in_bounds = true
+          faker.props.faker = true
+          faker.props.target = to.obj
+          faker.props.pickup = true
+        end
+      end
+    end
+    for _, b in ipairs(boxes) do
+      if b.prov.after then pcall(b.prov.after, b.obj) end
+    end
+  end
+
+  local function qsProvider(name, prov)
+    local q = qsShared()
+    q.providers[name] = prov
+    if q.version < QS_VERSION then
+      q.version = QS_VERSION
+      q.run = qsRun
+    end
+  end
+
+  local function qsGo()
+    local q = game.tt_qstore
+    if q and q.run then
+      local ok, err = pcall(q.run)
+      if not ok then print('[quick store] ' .. tostring(err)) end
+    end
+  end
+
+  -- the three ways the game quick stores (run before the game's own, so a
+  -- Multicrate holding the same thing doesn't get it first)
+  local function qsGamepad(gtype, button)
+    if gtype == 'pressed' and button == 'y' and game.g.game_state == 'GAME'
+      and game.g.highlighted_menu == nil and game.g.player and not game.g.player.props.onpad then
+      qsGo()
+    end
+  end
+
+  local function qsKey()
+    if game.g.game_state == 'GAME' and game.g.highlighted_menu == nil and game.g.highlighted_ui == nil
+      and game.g.input and game.g.input:held('TARGET') then
+      qsGo()
+    end
+  end
+
+  local function qsPatchButton()
+    local p = game.g.player
+    local b = p and p.menu and p.menu.qstore_button
+    if b == nil or b.tt_qs then return end
+    local orig = b.scripts.click
+    b.scripts.click = function(...)
+      qsGo()
+      if orig then return orig(...) end
+    end
+    b.tt_qs = true
+  end
+
+  return { provider = qsProvider, gamepad = qsGamepad, key = qsKey, patchButton = qsPatchButton }
+end)()
+
+-- the Spore-O-Matic's storage takes every kind of spore
+local function addQuickStore()
+  QS.provider('spore-o-matic', {
+    active = isActive,
+    list = function()
+      local out = {}
+      tn.util.withObjs(function(o) if o.oid == OID and o.props and o.props.stock then table.insert(out, o) end end)
+      return out
+    end,
+    takes = function(o, item) return isSpore(item) end,
+    holds = function(o, item) return (o.props.stock[item] or 0) > 0 end,
+    store = function(o, item, count) toStock(o, item, count) end,
+    after = function(o) refreshStores(o) end,
+  })
+end
+
+-------------------------------------------------------------------------------
 
 local function report(err) print('[Spore-O-Matic] ' .. tostring(err)) end
 
@@ -2375,6 +2573,7 @@ return {
   load = function(mod_id)
     S.mod_id = mod_id
     define()
+    pcall(addQuickStore)
     local ok, err = pcall(buildSprites)
     if not ok then report(err) end
     pcall(restoreDisguised)
@@ -2386,12 +2585,17 @@ return {
   step = function()
     if not tn.internals.sprites['sp_' .. OID] then pcall(buildSprites) end
     afterClick() -- safety: always put the placement rule back
+    pcall(QS.patchButton)
     local ok, err = pcall(onStep)
     if not ok then report(err) end
   end,
   gamepad = function(gtype, button)
     local ok, err = pcall(onGamepad, gtype, button)
     if not ok then report(err) end
+    if isActive() then QS.gamepad(gtype, button) end
+  end,
+  key = function()
+    if isActive() then pcall(QS.key) end
   end,
   mouse = function(mtype, btn, phase)
     local ok, err = pcall(onMouse, mtype, btn, phase)
